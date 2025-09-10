@@ -1,0 +1,58 @@
+package database
+
+import (
+	"database/sql"
+	"log"
+
+	_ "github.com/mattn/go-sqlite3"
+)
+
+func Create() {
+	db, err := sql.Open("sqlite3", "internal/db/database.db")
+	if err != nil {
+		log.Fatal("hey guys")
+	}
+	defer db.Close()
+	tables := []string{
+		`CREATE TABLE IF NOT EXISTS users (
+			id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+			username text NOT NULL UNIQUE,
+			email text NOT NULL UNIQUE,
+			password text NOT NULL,
+			full_name text NOT NULL
+      );`,
+		`CREATE TABLE IF NOT EXISTS posts (
+			id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+			title text NOT NULL,
+			posted_by INTEGER NOT NULL,
+			posted_at DATETIME NOT NULL,
+			body text,
+			FOREIGN KEY (posted_by) REFERENCES users(id)
+	   );`,
+		`CREATE TABLE IF NOT EXISTS likes (
+			user_id INTEGER NOT NULL,
+			post_id INTEGER NOT NULL,
+			type    INTEGER NOT NULL,
+			PRIMARY KEY (user_id, post_id),
+			FOREIGN KEY (user_id) REFERENCES users(id),
+			FOREIGN KEY (post_id) REFERENCES posts(id)
+		);`,
+		`CREATE TABLE IF NOT EXISTS tags (
+			id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+			name text NOT NULL UNIQUE
+		);`,
+		`CREATE TABLE IF NOT EXISTS post_tags (
+			post_id INTEGER NOT NULL,
+			tag_id INTEGER NOT NULL,
+			PRIMARY KEY (post_id, tag_id),
+			FOREIGN KEY (post_id) REFERENCES posts(id),
+			FOREIGN KEY (tag_id) REFERENCES tags(id)
+      );`,
+	}
+	for i, query := range tables {
+		_, err = db.Exec(query)
+		if err != nil {
+			log.Fatal("Failed to create table:", i, err)
+		}
+	}
+}
