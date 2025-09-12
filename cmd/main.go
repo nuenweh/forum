@@ -1,7 +1,14 @@
 package main
 
-import database "forum/internal/db"
+import (
+	"forum/internal/db"
+	"log"
+)
 
 func main() {
-	database.Create()
+	log.SetFlags(0)
+	err := db.Create()
+	if err != nil {
+		log.Fatal(err)
+	}
 }

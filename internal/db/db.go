@@ -1,16 +1,16 @@
-package database
+package db
 
 import (
 	"database/sql"
-	"log"
+	"fmt"
 
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func Create() {
+func Create() error {
 	db, err := sql.Open("sqlite3", "internal/db/database.db")
 	if err != nil {
-		log.Fatal("hey guys")
+		return err
 	}
 	defer db.Close()
 	tables := []string{
@@ -52,7 +52,8 @@ func Create() {
 	for i, query := range tables {
 		_, err = db.Exec(query)
 		if err != nil {
-			log.Fatal("Failed to create table:", i, err)
+			return fmt.Errorf("error creating table %d: %w", i, err)
 		}
 	}
+	return nil
 }
