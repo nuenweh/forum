@@ -7,50 +7,57 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func Create(dbPath string) error {
-	db, err := sql.Open("sqlite3", dbPath)
+func Create(dbPath string) (db *sql.DB, err error) {
+	db, err = sql.Open("sqlite3", dbPath)
 	if err != nil {
-		return err
+		return
 	}
 	defer db.Close()
 	tables := []string{
-		dropCreate(`users`, `id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+		dropCreateString(
+			`users`,
+			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			username text NOT NULL UNIQUE,
 			email text NOT NULL UNIQUE,
-			password text NOT NULL,
-			full_name text NOT NULL`),
-		dropCreate(`posts`, `id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+			password text NOT NULL`),
+		dropCreateString(
+			`posts`,
+			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			title text NOT NULL,
 			posted_by INTEGER NOT NULL,
 			posted_at DATETIME NOT NULL,
 			body text,
 			FOREIGN KEY (posted_by) REFERENCES users(id)`),
-		dropCreate(`likes`, `user_id INTEGER NOT NULL,
+		dropCreateString(
+			`likes`,
+			`user_id INTEGER NOT NULL,
 			post_id INTEGER NOT NULL,
 			type    INTEGER NOT NULL,
 			PRIMARY KEY (user_id, post_id),
 			FOREIGN KEY (user_id) REFERENCES users(id),
 			FOREIGN KEY (post_id) REFERENCES posts(id)`),
-		dropCreate(`tags`, `id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+		dropCreateString(
+			`tags`,
+			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			name text NOT NULL UNIQUE`),
-		dropCreate(`post_tags`, `post_id INTEGER NOT NULL,
+		dropCreateString(
+			`post_tags`,
+			`post_id INTEGER NOT NULL,
 			tag_id INTEGER NOT NULL,
 			PRIMARY KEY (post_id, tag_id),
 			FOREIGN KEY (post_id) REFERENCES posts(id),
 			FOREIGN KEY (tag_id) REFERENCES tags(id)`),
-		dropCreate(`user_tokens`, `user_id INTEGER NOT NULL PRIMARY KEY,
-			token TEXT NOT NULL UNIQUE,
-			created_at TEXT NOT NULL DEFAULT (datetime('now'))`)}
+	}
 	for i, query := range tables {
 		_, err = db.Exec(query)
 		if err != nil {
-			return fmt.Errorf("error creating table %d: %w", i, err)
+			return nil, fmt.Errorf("error creating table %d: %w", i+1, err)
 		}
 	}
-	return nil
+	return
 }
 
-func dropCreate(table, fields string) string {
+func dropCreateString(table, fields string) string {
 	str := fmt.Sprintln("drop table if exists", table, "; create table if not exists", table, "(", fields, ");")
 	return str
 }

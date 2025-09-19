@@ -7,16 +7,14 @@ import (
 )
 
 func Start(address string) error {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", handlers.Home)
-	mux.HandleFunc("/login", handlers.Login)
+	db, err := db.Create(DB_PATH)
+	if err != nil {
+		return err
+	}
+	mux := handlers.New(db)
 	srv := http.Server{
 		Addr:    address,
 		Handler: mux,
-	}
-	err := db.Create(DB_PATH)
-	if err != nil {
-		return err
 	}
 	return srv.ListenAndServe()
 }
