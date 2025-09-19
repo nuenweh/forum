@@ -12,7 +12,6 @@ func Create(dbPath string) (db *sql.DB, err error) {
 	if err != nil {
 		return
 	}
-	defer db.Close()
 	tables := []string{
 		dropCreateString(
 			`users`,
@@ -54,6 +53,10 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			return nil, fmt.Errorf("error creating table %d: %w", i+1, err)
 		}
 	}
+
+	createUser := `
+	insert into users (username, email, password) values ("akimka", "mail@example.com", "12345678")`
+	_, err = db.Exec(createUser)
 	return
 }
 

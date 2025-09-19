@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"sync"
 )
@@ -42,13 +45,26 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		Username string `json:"username"`
 		Password string `json:"password"`
 	}
+
 	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
-		ErrorHandler(w, "invalid body", http.StatusBadRequest)
+		ErrorHandler(w, "Invalid body", http.StatusBadRequest)
 		return
 	}
 
-	if creds.Username != "admin" || creds.Password != "secret" {
-		ErrorHandler(w, "invalid credentials", http.StatusUnauthorized)
+	user, err := GetUserByUsername(m.db, creds.Username)
+
+	if errors.Is(err, ErrUserNotFound) {
+		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
+		return
+	}
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println(err)
+		return
+	}
+
+	if creds.Password != user.Password {
+		ErrorHandler(w, "Wrong password", http.StatusUnauthorized)
 		return
 	}
 
@@ -69,7 +85,6 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 	})
 
-	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(`{"status":"logged in"}`))
 }
 
@@ -100,3 +115,25 @@ func randomString(n int) string {
 func ErrorHandler(w http.ResponseWriter, msg string, code int) {
 	http.Error(w, msg, code)
 }
+
+type User struct {
+	ID       int
+	Username string
+	Email    string
+	Password string
+}
+
+func GetUserByUsername(db *sql.DB, username string) (*User, error) {
+	var u User
+	row := db.QueryRow(`SELECT id, username, email, password FROM users WHERE username = ?`, username)
+	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.Password)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("%w: %s", ErrUserNotFound, username)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+var ErrUserNotFound = errors.New("no such user")
