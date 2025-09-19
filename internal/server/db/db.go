@@ -7,8 +7,8 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func Create() error {
-	db, err := sql.Open("sqlite3", "internal/db/database.db")
+func Create(dbPath string) error {
+	db, err := sql.Open("sqlite3", dbPath)
 	if err != nil {
 		return err
 	}
@@ -48,6 +48,11 @@ func Create() error {
 			FOREIGN KEY (post_id) REFERENCES posts(id),
 			FOREIGN KEY (tag_id) REFERENCES tags(id)
       );`,
+		`CREATE TABLE IF NOT EXISTS user_tokens (
+			user_id INTEGER NOT NULL PRIMARY KEY,
+			token TEXT NOT NULL UNIQUE,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);`,
 	}
 	for i, query := range tables {
 		_, err = db.Exec(query)
@@ -56,4 +61,8 @@ func Create() error {
 		}
 	}
 	return nil
+}
+
+func dropCreate(table, fields string) string {
+	return fmt.Sprintln("drop table if not exists", table, "create table if not exists", table, "(", fields, ");")
 }
