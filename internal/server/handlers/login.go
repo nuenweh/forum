@@ -7,24 +7,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"forum/internal/syncmap"
 	"log"
 	"net/http"
-	"sync"
 )
 
 type Mux struct {
 	*http.ServeMux
 	db       *sql.DB
-	sessions *SessionStore
-}
-
-type SessionStore struct {
-	mu       sync.RWMutex
-	sessions map[string]string
+	sessions *syncmap.SyncMap[string, string]
 }
 
 func New(db *sql.DB) *Mux {
-	store := &SessionStore{sessions: make(map[string]string)}
+	store := syncmap.New[string, string](1)
 	m := &Mux{
 		ServeMux: http.NewServeMux(),
 		db:       db,
@@ -72,9 +67,7 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := randomString(32)
 
-	m.sessions.mu.Lock()
-	m.sessions.sessions[sessionID] = csrfToken
-	m.sessions.mu.Unlock()
+	m.sessions.Insert(sessionID, csrfToken)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sessionid",
@@ -95,9 +88,7 @@ func (m *Mux) CSRFToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	m.sessions.mu.RLock()
-	token, ok := m.sessions.sessions[cookie.Value]
-	m.sessions.mu.RUnlock()
+	token, ok := m.sessions.Read(cookie.Value)
 	if !ok {
 		ErrorHandler(w, "invalid session", http.StatusUnauthorized)
 		return

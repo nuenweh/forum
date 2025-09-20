@@ -2,17 +2,17 @@ package main
 
 import (
 	"fmt"
-	"forum/internal/server"
-	"log"
+	"forum/internal/syncmap"
 )
 
 const ADDR = ":80"
 
 func main() {
-	log.SetFlags(0)
-	fmt.Println("Starting server on port", ADDR)
-	err := server.Start(ADDR)
-	if err != nil {
-		log.Fatal(err)
+	m := syncmap.New[string, int](5)
+	m.Insert("alibi", 50)
+	m.Insert("akimzhan", 100)
+	m.Insert("madi", 60)
+	for k, v := range m.Entries() {
+		fmt.Println("key:", k, "value:", v)
 	}
 }
