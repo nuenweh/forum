@@ -2,10 +2,8 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"forum/internal/server/db"
 	"forum/internal/server/handlers"
-	"forum/internal/server/models"
 	"log"
 	"net/http"
 	"os"
@@ -20,28 +18,6 @@ func Start(address string) error {
 		return err
 	}
 	defer db.Close()
-
-	user := &models.User{
-		ID:       5,
-		Name:     "maddie bercin",
-		Email:    "top10@gmail.com",
-		Password: "hellyeah",
-	}
-
-	err = models.Save(db, user)
-	if err != nil {
-		log.Fatal("Failed to save maddie:", err)
-	}
-
-	fmt.Println("Successfully added maddie")
-
-	maddie := &models.User{}
-
-	err = models.Scan(db, maddie, `name = "maddie bercin"`)
-	if err != nil {
-		log.Fatal("Failed to get maddie:", err)
-	}
-	fmt.Println("Maddie found:", maddie)
 
 	mux := handlers.New(db)
 	srv := http.Server{

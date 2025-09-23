@@ -15,14 +15,10 @@ func Scan(db *sql.DB, dest Model, where string, args ...any) error {
 		return err
 	}
 
-	fmt.Printf("%#v\n", ptrs)
-
 	query := "SELECT " + strings.Join(cols, ", ") + " FROM " + SQLTable
 	if where != "" {
 		query += " WHERE " + where
 	}
-
-	fmt.Println("Scanning: ", query)
 
 	row := db.QueryRow(query, args...)
 	return row.Scan(ptrs...)
@@ -33,7 +29,7 @@ func ScanAll(db *sql.DB, dest []Model, query string, args ...any) error {
 }
 
 func Save(db *sql.DB, src Model) error {
-	table, cols, vals, err := getFields(src, true)
+	table, cols, ptrs, err := getFields(src, true)
 	if err != nil {
 		return err
 	}
@@ -45,11 +41,38 @@ func Save(db *sql.DB, src Model) error {
 		strings.Join(placeholders, ", "),
 	)
 
-	fmt.Println(cols)
-	fmt.Println(placeholders)
-	fmt.Println(vals)
+	_, err = db.Exec(query, ptrs...)
+	return err
+}
 
-	_, err = db.Exec(query, vals...)
+func Remove(db *sql.DB, src Model, where string) error {
+	table := src.Table()
+	query := fmt.Sprintln("DELETE FROM", table, "WHERE", where)
+	_, err := db.Exec(query)
+	return err
+}
+
+func Update(db *sql.DB, src Model, where string) error {
+	table, cols, ptrs, err := getFields(src, true)
+	if err != nil {
+		return err
+	}
+	if len(cols) == 0 {
+		return errors.New("no updateable columns found")
+	}
+
+	pairs := make([]string, len(cols))
+	for i, col := range cols {
+		pairs[i] = col + " = ?"
+	}
+
+	query := fmt.Sprintf(
+		"UPDATE %s SET %s WHERE %s",
+		table,
+		strings.Join(pairs, ", "),
+		where,
+	)
+	_, err = db.Exec(query, ptrs...)
 	return err
 }
 
@@ -70,7 +93,7 @@ func getFields(src Model, guard bool) (table string, cols []string, ptrs []any, 
 	rt := rv.Type()
 	for i := 0; i < rt.NumField(); i++ {
 		dbTag := rt.Field(i).Tag.Get("db")
-		skip := rt.Field(i).Tag.Get("dbreadonly") == "true"
+		skip := rt.Field(i).Tag.Get("dbguarded") == "true"
 		if dbTag == "" || skip && guard {
 			continue
 		}
