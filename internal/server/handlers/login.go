@@ -67,7 +67,7 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := randomString(32)
 
-	sesh := Session{Username: user.Username, Expires: time.Now().Add(SESSION_EXPIRE_TIME)}
+	sesh := Session{Username: user.Name, Expires: time.Now().Add(SESSION_EXPIRE_TIME)}
 
 	m.sessions.Insert(csrfToken, sesh)
 

@@ -16,7 +16,7 @@ func Create(dbPath string) (db *sql.DB, err error) {
 		createTable(
 			`users`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-			username text NOT NULL UNIQUE,
+			name text NOT NULL UNIQUE,
 			email text NOT NULL UNIQUE,
 			password text NOT NULL`),
 		createTable(
@@ -55,12 +55,18 @@ func Create(dbPath string) (db *sql.DB, err error) {
 	}
 
 	createUser := `
-	insert into users (username, email, password) values ("akimka", "mail@example.com", "12345678")`
+	insert into users (name, email, password) values ("akimka", "mail@example.com", "12345678")`
 	_, err = db.Exec(createUser)
 	return
 }
 
 func createTable(table, fields string) string {
-	str := fmt.Sprintln("drop table if exists", table, ";", "create table if not exists", table, "(", fields, ");")
+	dropQuery := "drop table if exists " + table + ";"
+	if !drop {
+		dropQuery = ""
+	}
+	str := fmt.Sprintln(dropQuery, "create table if not exists", table, "(", fields, ");")
 	return str
 }
+
+const drop = true

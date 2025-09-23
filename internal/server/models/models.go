@@ -9,8 +9,8 @@ type Model interface {
 }
 
 type User struct {
-	ID       int    `json:"id" db:"id"`
-	Username string `json:"username" db:"username"`
+	ID       int    `json:"id" db:"id" dbreadonly:"true"`
+	Name     string `json:"name" db:"name"`
 	Email    string `json:"email" db:"email"`
 	Password string `json:"password" db:"password"`
 }
@@ -18,6 +18,7 @@ type User struct {
 func (User) Table() string { return "users" }
 
 type Post struct {
+	ID       int       `json:"id" db:"id" dbreadonly:"true"`
 	Title    string    `json:"title" db:"title"`
 	PostedBy int       `json:"posted_by" db:"posted_by"`
 	PostedAt time.Time `json:"posted_at" db:"posted_at"`
@@ -35,7 +36,7 @@ type Like struct {
 func (Like) Table() string { return "likes" }
 
 type Tag struct {
-	ID   int    `json:"id" db:"id"`
+	ID   int    `json:"id" db:"id" dbreadonly:"true"`
 	Name string `json:"name" db:"name"`
 }
 
