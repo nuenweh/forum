@@ -13,13 +13,13 @@ func Create(dbPath string) (db *sql.DB, err error) {
 		return
 	}
 	tables := []string{
-		dropCreateString(
+		createTable(
 			`users`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			username text NOT NULL UNIQUE,
 			email text NOT NULL UNIQUE,
 			password text NOT NULL`),
-		dropCreateString(
+		createTable(
 			`posts`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			title text NOT NULL,
@@ -27,7 +27,7 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			posted_at DATETIME NOT NULL,
 			body text,
 			FOREIGN KEY (posted_by) REFERENCES users(id)`),
-		dropCreateString(
+		createTable(
 			`likes`,
 			`user_id INTEGER NOT NULL,
 			post_id INTEGER NOT NULL,
@@ -35,11 +35,11 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			PRIMARY KEY (user_id, post_id),
 			FOREIGN KEY (user_id) REFERENCES users(id),
 			FOREIGN KEY (post_id) REFERENCES posts(id)`),
-		dropCreateString(
+		createTable(
 			`tags`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			name text NOT NULL UNIQUE`),
-		dropCreateString(
+		createTable(
 			`post_tags`,
 			`post_id INTEGER NOT NULL,
 			tag_id INTEGER NOT NULL,
@@ -60,7 +60,7 @@ func Create(dbPath string) (db *sql.DB, err error) {
 	return
 }
 
-func dropCreateString(table, fields string) string {
-	str := fmt.Sprintln("drop table if exists", table, "; create table if not exists", table, "(", fields, ");")
+func createTable(table, fields string) string {
+	str := fmt.Sprintln("drop table if exists", table, ";", "create table if not exists", table, "(", fields, ");")
 	return str
 }

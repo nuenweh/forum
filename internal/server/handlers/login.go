@@ -6,20 +6,22 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"forum/internal/syncmap"
+	"forum/internal/server/models"
 	"log"
 	"net/http"
+	"time"
+
+	"github.com/nuenweh/syncmap"
 )
 
 type Mux struct {
 	*http.ServeMux
 	db       *sql.DB
-	sessions *syncmap.SyncMap[string, string]
+	sessions *syncmap.SyncMap[string, Session]
 }
 
 func New(db *sql.DB) *Mux {
-	store := syncmap.New[string, string](1)
+	store := syncmap.New[string, Session](1)
 	m := &Mux{
 		ServeMux: http.NewServeMux(),
 		db:       db,
@@ -32,7 +34,7 @@ func New(db *sql.DB) *Mux {
 
 func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		ErrorHandler(w, "method not allowed", http.StatusMethodNotAllowed)
+		ErrorHandler(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
@@ -46,9 +48,9 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := GetUserByUsername(m.db, creds.Username)
-
-	if errors.Is(err, ErrUserNotFound) {
+	var user models.User
+	err := models.Scan(m.db, &user, "username = \""+creds.Username+"\"")
+	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
 	}
@@ -63,15 +65,15 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionID := randomString(32)
-
 	csrfToken := randomString(32)
 
-	m.sessions.Insert(sessionID, csrfToken)
+	sesh := Session{Username: user.Username, Expires: time.Now().Add(SESSION_EXPIRE_TIME)}
+
+	m.sessions.Insert(csrfToken, sesh)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sessionid",
-		Value:    sessionID,
+		Value:    csrfToken,
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
@@ -94,7 +96,9 @@ func (m *Mux) CSRFToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	json.NewEncoder(w).Encode(map[string]string{"csrfToken": token})
+	json.NewEncoder(w).Encode(map[string]string{
+		"username": token.Username,
+	})
 }
 
 func randomString(n int) string {
@@ -107,24 +111,9 @@ func ErrorHandler(w http.ResponseWriter, msg string, code int) {
 	http.Error(w, msg, code)
 }
 
-type User struct {
-	ID       int
+type Session struct {
 	Username string
-	Email    string
-	Password string
+	Expires  time.Time
 }
 
-func GetUserByUsername(db *sql.DB, username string) (*User, error) {
-	var u User
-	row := db.QueryRow(`SELECT id, username, email, password FROM users WHERE username = ?`, username)
-	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.Password)
-	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("%w: %s", ErrUserNotFound, username)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &u, nil
-}
-
-var ErrUserNotFound = errors.New("no such user")
+const SESSION_EXPIRE_TIME = time.Hour * 24 * 30 * 6
