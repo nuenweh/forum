@@ -22,9 +22,9 @@ func New(db *sql.DB) *Mux {
 	}
 
 	patternFunctions := map[string]func(w http.ResponseWriter, r *http.Request){
-		"/login":       m.Login,
-		"/post":        m.Post,
-		"/post/create": m.PostCreate,
+		"/login": m.Login,
+		"/post":  m.Post,
+		"/post/": m.Post,
 	}
 	for pattern, fn := range patternFunctions {
 		m.HandleFunc(pattern, fn)

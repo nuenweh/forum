@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"forum/internal/server/models"
 	"log"
 	"net/http"
@@ -29,11 +28,9 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Println(creds)
 	var user models.User
 	err := models.Scan(m.db, &user, "name = \""+creds.Name+"\"")
 	if errors.Is(err, sql.ErrNoRows) {
-		fmt.Printf("%#v\n", user)
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
 	}

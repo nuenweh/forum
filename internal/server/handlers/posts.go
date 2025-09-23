@@ -1,10 +1,15 @@
 package handlers
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"forum/internal/server/models"
+	"log"
 	"net/http"
+	"strconv"
+	"strings"
 )
 
 func (m *Mux) Post(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +32,6 @@ func (m *Mux) PostCreate(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler(w, "Method not allowed", 405)
 		return
 	}
-	fmt.Println("Create:", r.URL.Path)
 }
 
 func (m *Mux) PostEdit(w http.ResponseWriter, r *http.Request) {
@@ -35,11 +39,27 @@ func (m *Mux) PostEdit(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler(w, "Method not allowed", 405)
 		return
 	}
-	fmt.Println("Create:", r.URL.Path)
 }
 
 func (m *Mux) postShow(w http.ResponseWriter, r *http.Request) {
-	fmt.Println("Show:", r.URL.Path)
+	postID := getPostID(r)
+	if postID == "" {
+		ErrorHandler(w, "Not found", http.StatusNotFound)
+		return
+	}
+
+	post := models.Post{}
+	err := models.Scan(m.db, &post, "id = "+postID)
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "Not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	json.NewEncoder(w).Encode(post)
 }
 
 func (m *Mux) postStore(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +79,6 @@ func (m *Mux) postStore(w http.ResponseWriter, r *http.Request) {
 	user := models.User{}
 	models.Scan(m.db, &user, "name = \""+username+"\"")
 
-	fmt.Printf("%#v\n", user)
 	post.PostedBy = user.ID
 	err = models.Save(m.db, &post)
 	if err != nil {
@@ -69,8 +88,66 @@ func (m *Mux) postStore(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Mux) postDestroy(w http.ResponseWriter, r *http.Request) {
+	postID := getPostID(r)
 
+	if !m.IsPostOwner(r, postID) {
+		ErrorHandler(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	post := models.Post{}
+	err := models.Scan(m.db, &post, "id = "+postID)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "400", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	models.Remove(m.db, &post, "id = "+postID)
 }
 
 func (m *Mux) postUpdate(w http.ResponseWriter, r *http.Request) {
+	postID := getPostID(r)
+
+	if !m.IsPostOwner(r, postID) {
+		ErrorHandler(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	post := models.Post{}
+	err := models.Scan(m.db, &post, "id = "+postID)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "400", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	err = models.Update(m.db, &post, "id = "+postID)
+
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println(err)
+	}
+}
+
+func getPostID(r *http.Request) string {
+	parts := strings.Split(r.URL.Path, "/")
+	fmt.Printf("%#v\n", parts)
+	if len(parts) != 3 {
+		return ""
+	}
+	postID := parts[2]
+	_, err := strconv.Atoi(postID)
+	if err != nil {
+		return ""
+	}
+	return postID
 }

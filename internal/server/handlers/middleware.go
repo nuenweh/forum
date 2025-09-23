@@ -16,12 +16,19 @@ func (m *Mux) IsAuthorized(r *http.Request) (user string, ok bool) {
 	return sesh.Username, ok && time.Now().Before(sesh.Expires)
 }
 
-func (m *Mux) IsPostOwner(r *http.Request, postID int) bool {
+func (m *Mux) IsPostOwner(r *http.Request, postID string) bool {
 	username, auth := m.IsAuthorized(r)
-	if auth {
+	if !auth {
 		return false
 	}
-	user := models.User{}
-	err := models.Scan(m.db, &user, "name = "+username)
-	return err == nil
+	var user models.User
+	err := models.Scan(m.db, &user, "name = "+"\""+username+"\"")
+
+	if err != nil {
+		return false
+	}
+
+	var post models.Post
+	err = models.Scan(m.db, &post, "id = "+postID)
+	return err == nil && post.PostedBy == user.ID
 }
