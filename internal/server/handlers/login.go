@@ -6,31 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"forum/internal/server/models"
 	"log"
 	"net/http"
 	"time"
-
-	"github.com/nuenweh/syncmap"
 )
-
-type Mux struct {
-	*http.ServeMux
-	db       *sql.DB
-	sessions *syncmap.SyncMap[string, Session]
-}
-
-func New(db *sql.DB) *Mux {
-	store := syncmap.New[string, Session](1)
-	m := &Mux{
-		ServeMux: http.NewServeMux(),
-		db:       db,
-		sessions: store,
-	}
-	m.HandleFunc("/login", m.Login)
-	m.HandleFunc("/csrf-token", m.CSRFToken)
-	return m
-}
 
 func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -39,7 +20,7 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var creds struct {
-		Username string `json:"username"`
+		Name     string `json:"name"`
 		Password string `json:"password"`
 	}
 
@@ -48,9 +29,11 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	fmt.Println(creds)
 	var user models.User
-	err := models.Scan(m.db, &user, "username = \""+creds.Username+"\"")
+	err := models.Scan(m.db, &user, "name = \""+creds.Name+"\"")
 	if errors.Is(err, sql.ErrNoRows) {
+		fmt.Printf("%#v\n", user)
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
 	}

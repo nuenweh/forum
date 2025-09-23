@@ -24,7 +24,7 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			title text NOT NULL,
 			posted_by INTEGER NOT NULL,
-			posted_at DATETIME NOT NULL,
+			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			body text,
 			FOREIGN KEY (posted_by) REFERENCES users(id)`),
 		createTable(

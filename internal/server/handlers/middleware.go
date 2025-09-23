@@ -1,11 +1,12 @@
 package handlers
 
 import (
+	"forum/internal/server/models"
 	"net/http"
 	"time"
 )
 
-func (m *Mux) identifyUser(r *http.Request) (user string, ok bool) {
+func (m *Mux) IsAuthorized(r *http.Request) (user string, ok bool) {
 	cookie, err := r.Cookie("sessionid")
 	if err != nil {
 		return
@@ -13,4 +14,14 @@ func (m *Mux) identifyUser(r *http.Request) (user string, ok bool) {
 
 	sesh, ok := m.sessions.Read(cookie.Value)
 	return sesh.Username, ok && time.Now().Before(sesh.Expires)
+}
+
+func (m *Mux) IsPostOwner(r *http.Request, postID int) bool {
+	username, auth := m.IsAuthorized(r)
+	if auth {
+		return false
+	}
+	user := models.User{}
+	err := models.Scan(m.db, &user, "name = "+username)
+	return err == nil
 }
