@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"forum/internal/server/db"
 	"forum/internal/server/handlers"
+	"forum/internal/server/models"
 	"log"
 	"net/http"
 	"os"
@@ -18,6 +20,16 @@ func Start(address string) error {
 		return err
 	}
 	defer db.Close()
+
+	users, err := models.ScanAll[models.User](db, "")
+
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	for _, u := range users {
+		fmt.Printf("%#v\n", u)
+	}
 
 	mux := handlers.New(db)
 	srv := http.Server{

@@ -28,10 +28,10 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			body text,
 			FOREIGN KEY (posted_by) REFERENCES users(id)`),
 		createTable(
-			`likes`,
+			`post_likes`,
 			`user_id INTEGER NOT NULL,
 			post_id INTEGER NOT NULL,
-			type    INTEGER NOT NULL,
+			type    BOOLEAN NOT NULL,
 			PRIMARY KEY (user_id, post_id),
 			FOREIGN KEY (user_id) REFERENCES users(id),
 			FOREIGN KEY (post_id) REFERENCES posts(id)`),
@@ -46,6 +46,20 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			PRIMARY KEY (post_id, tag_id),
 			FOREIGN KEY (post_id) REFERENCES posts(id),
 			FOREIGN KEY (tag_id) REFERENCES tags(id)`),
+		createTable(
+			`post_comments`,
+			`body TEXT NOT NULL,
+			post_id INTEGER NOT NULL,
+			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`,
+		),
+		createTable(
+			`comment_likes`,
+			`user_id INTEGER NOT NULL,
+			comment_id INTEGER NOT NULL,
+			type    BOOLEAN NOT NULL,
+			PRIMARY KEY (user_id, comment_id),
+			FOREIGN KEY (user_id) REFERENCES users(id),
+			FOREIGN KEY (comment_id) REFERENCES post_comments(id)`),
 	}
 	for i, query := range tables {
 		_, err = db.Exec(query)
@@ -54,18 +68,30 @@ func Create(dbPath string) (db *sql.DB, err error) {
 		}
 	}
 
+	indexComments := `CREATE INDEX idx_likes ON post_comments(post_id)`
+	_, err = db.Exec(indexComments)
+	if err != nil {
+		return
+	}
+
 	createUser := `
-	insert into users (name, email, password) values ("akimka", "mail@example.com", "12345678")`
+	INSERT INTO USERS (name, email, password) VALUES ("akimka", "mail@example.com", "12345678")`
+	createMaddie := `
+	INSERT INTO USERS (name, email, password) VALUES ("maddie", "yeah@gmail.com", "12345678")`
 	_, err = db.Exec(createUser)
+	if err != nil {
+		return
+	}
+	_, err = db.Exec(createMaddie)
 	return
 }
 
 func createTable(table, fields string) string {
-	dropQuery := "drop table if exists " + table + ";"
+	dropQuery := "DROP TABLE IF EXISTS " + table + ";"
 	if !drop {
 		dropQuery = ""
 	}
-	str := fmt.Sprintln(dropQuery, "create table if not exists", table, "(", fields, ");")
+	str := fmt.Sprintln(dropQuery, "CREATE TABLE IF NOT EXISTS", table, "(", fields, ");")
 	return str
 }
 

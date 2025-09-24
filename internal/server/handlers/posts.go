@@ -41,7 +41,13 @@ func (m *Mux) PostEdit(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (m *Mux) PostIndex(w http.ResponseWriter, r *http.Request) {
+}
+
 func (m *Mux) postShow(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/post" {
+
+	}
 	postID := getPostID(r)
 	if postID == "" {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
@@ -59,7 +65,11 @@ func (m *Mux) postShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	json.NewEncoder(w).Encode(post)
+	err = json.NewEncoder(w).Encode(post)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
 }
 
 func (m *Mux) postStore(w http.ResponseWriter, r *http.Request) {
@@ -107,7 +117,7 @@ func (m *Mux) postDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	models.Remove(m.db, &post, "id = "+postID)
+	models.Delete(m.db, &post, "id = "+postID)
 }
 
 func (m *Mux) postUpdate(w http.ResponseWriter, r *http.Request) {

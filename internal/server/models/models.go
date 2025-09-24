@@ -47,4 +47,4 @@ type PostTag struct {
 	TagID  int `json:"tag_id" db:"tag_id"`
 }
 
-func (PostTag) Table() string { return "post_tags" }
+func (*PostTag) Table() string { return "post_tags" }

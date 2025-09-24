@@ -10,12 +10,13 @@ import (
 )
 
 func Scan(db *sql.DB, dest Model, where string, args ...any) error {
-	SQLTable, cols, ptrs, err := getFields(dest, false)
+	table := dest.Table()
+	cols, ptrs, err := getFields(dest, false)
 	if err != nil {
 		return err
 	}
 
-	query := "SELECT " + strings.Join(cols, ", ") + " FROM " + SQLTable
+	query := "SELECT " + strings.Join(cols, ", ") + " FROM " + table
 	if where != "" {
 		query += " WHERE " + where
 	}
@@ -24,12 +25,9 @@ func Scan(db *sql.DB, dest Model, where string, args ...any) error {
 	return row.Scan(ptrs...)
 }
 
-func ScanAll(db *sql.DB, dest []Model, query string, args ...any) error {
-	return nil
-}
-
 func Save(db *sql.DB, src Model) error {
-	table, cols, ptrs, err := getFields(src, true)
+	table := src.Table()
+	cols, ptrs, err := getFields(src, true)
 	if err != nil {
 		return err
 	}
@@ -45,7 +43,7 @@ func Save(db *sql.DB, src Model) error {
 	return err
 }
 
-func Remove(db *sql.DB, src Model, where string) error {
+func Delete(db *sql.DB, src Model, where string) error {
 	table := src.Table()
 	query := fmt.Sprintln("DELETE FROM", table, "WHERE", where)
 	_, err := db.Exec(query)
@@ -53,7 +51,8 @@ func Remove(db *sql.DB, src Model, where string) error {
 }
 
 func Update(db *sql.DB, src Model, where string) error {
-	table, cols, ptrs, err := getFields(src, true)
+	table := src.Table()
+	cols, ptrs, err := getFields(src, true)
 	if err != nil {
 		return err
 	}
@@ -76,7 +75,7 @@ func Update(db *sql.DB, src Model, where string) error {
 	return err
 }
 
-func getFields(src Model, guard bool) (table string, cols []string, ptrs []any, err error) {
+func getFields(src any, guard bool) (cols []string, ptrs []any, err error) {
 	rv := reflect.ValueOf(src)
 	if rv.Kind() != reflect.Ptr || rv.IsNil() {
 		err = errors.New("src must be a non-nil pointer to struct")
@@ -88,13 +87,12 @@ func getFields(src Model, guard bool) (table string, cols []string, ptrs []any, 
 		return
 	}
 
-	table = src.Table()
-
 	rt := rv.Type()
 	for i := 0; i < rt.NumField(); i++ {
-		dbTag := rt.Field(i).Tag.Get("db")
-		skip := rt.Field(i).Tag.Get("dbguarded") == "true"
-		if dbTag == "" || skip && guard {
+		fld := rt.Field(i)
+		dbTag := fld.Tag.Get("db")
+		skip := fld.Tag.Get("dbguarded") == "true"
+		if dbTag == "" || (skip && guard) {
 			continue
 		}
 		cols = append(cols, dbTag)
@@ -105,4 +103,61 @@ func getFields(src Model, guard bool) (table string, cols []string, ptrs []any, 
 		err = errors.New("no insertable columns found")
 	}
 	return
+}
+
+func ScanAll[T Model](db *sql.DB, where string, args ...any) (result []T, err error) {
+	var zero T
+	table := zero.Table()
+
+	t := reflect.TypeOf(zero)
+	// prepare a sample pointer to extract column names
+	var samplePtr any
+	if t.Kind() == reflect.Ptr {
+		samplePtr = reflect.New(t.Elem()).Interface() // *User when T is *User
+	} else {
+		samplePtr = reflect.New(t).Interface() // *User when T is User
+	}
+
+	cols, _, err := getFields(samplePtr, false)
+	if err != nil {
+		return nil, err
+	}
+
+	query := "SELECT " + strings.Join(cols, ", ") + " FROM " + table
+	if where != "" {
+		query += " WHERE " + where
+	}
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var inst any
+		if t.Kind() == reflect.Ptr {
+			inst = reflect.New(t.Elem()).Interface()
+		} else {
+			inst = reflect.New(t).Interface()
+		}
+
+		_, ptrs, err := getFields(inst, false)
+		if err != nil {
+			return nil, err
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, err
+		}
+
+		if t.Kind() == reflect.Ptr {
+			result = append(result, inst.(T)) // T is a pointer type
+		} else {
+			result = append(result, reflect.ValueOf(inst).Elem().Interface().(T)) // deref *T -> T
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
