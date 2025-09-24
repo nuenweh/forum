@@ -22,13 +22,13 @@ func (m *Mux) IsPostOwner(r *http.Request, postID string) bool {
 		return false
 	}
 	var user models.User
-	err := models.Scan(m.db, &user, "name = "+"\""+username+"\"")
+	err := models.Fetch(m.db, &user, "name = "+"\""+username+"\"")
 
 	if err != nil {
 		return false
 	}
 
 	var post models.Post
-	err = models.Scan(m.db, &post, "id = "+postID)
+	err = models.Fetch(m.db, &post, "id = "+postID)
 	return err == nil && post.PostedBy == user.ID
 }

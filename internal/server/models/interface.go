@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func Scan(db *sql.DB, dest Model, where string, args ...any) error {
+func Fetch(db *sql.DB, dest Model, where string, args ...any) error {
 	table := dest.Table()
 	cols, ptrs, err := getFields(dest, false)
 	if err != nil {
@@ -25,7 +25,7 @@ func Scan(db *sql.DB, dest Model, where string, args ...any) error {
 	return row.Scan(ptrs...)
 }
 
-func Save(db *sql.DB, src Model) error {
+func Create(db *sql.DB, src Model) error {
 	table := src.Table()
 	cols, ptrs, err := getFields(src, true)
 	if err != nil {
@@ -51,6 +51,9 @@ func Delete(db *sql.DB, src Model, where string) error {
 }
 
 func Update(db *sql.DB, src Model, where string) error {
+	if where == "" {
+		return errors.New("UPDATE: WHERE query must not be empty")
+	}
 	table := src.Table()
 	cols, ptrs, err := getFields(src, true)
 	if err != nil {
@@ -75,47 +78,16 @@ func Update(db *sql.DB, src Model, where string) error {
 	return err
 }
 
-func getFields(src any, guard bool) (cols []string, ptrs []any, err error) {
-	rv := reflect.ValueOf(src)
-	if rv.Kind() != reflect.Ptr || rv.IsNil() {
-		err = errors.New("src must be a non-nil pointer to struct")
-		return
-	}
-	rv = rv.Elem()
-	if rv.Kind() != reflect.Struct {
-		err = errors.New("src must point to a struct")
-		return
-	}
-
-	rt := rv.Type()
-	for i := 0; i < rt.NumField(); i++ {
-		fld := rt.Field(i)
-		dbTag := fld.Tag.Get("db")
-		skip := fld.Tag.Get("dbguarded") == "true"
-		if dbTag == "" || (skip && guard) {
-			continue
-		}
-		cols = append(cols, dbTag)
-		ptrs = append(ptrs, rv.Field(i).Addr().Interface())
-	}
-
-	if len(cols) == 0 {
-		err = errors.New("no insertable columns found")
-	}
-	return
-}
-
-func ScanAll[T Model](db *sql.DB, where string, args ...any) (result []T, err error) {
+func FetchAll[T Model](db *sql.DB, where string, args ...any) (result []T, err error) {
 	var zero T
 	table := zero.Table()
 
 	t := reflect.TypeOf(zero)
-	// prepare a sample pointer to extract column names
 	var samplePtr any
 	if t.Kind() == reflect.Ptr {
-		samplePtr = reflect.New(t.Elem()).Interface() // *User when T is *User
+		samplePtr = reflect.New(t.Elem()).Interface()
 	} else {
-		samplePtr = reflect.New(t).Interface() // *User when T is User
+		samplePtr = reflect.New(t).Interface()
 	}
 
 	cols, _, err := getFields(samplePtr, false)
@@ -151,13 +123,67 @@ func ScanAll[T Model](db *sql.DB, where string, args ...any) (result []T, err er
 		}
 
 		if t.Kind() == reflect.Ptr {
-			result = append(result, inst.(T)) // T is a pointer type
+			result = append(result, inst.(T))
 		} else {
-			result = append(result, reflect.ValueOf(inst).Elem().Interface().(T)) // deref *T -> T
+			result = append(result, reflect.ValueOf(inst).Elem().Interface().(T))
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return result, nil
+}
+
+func UpdateOrCreate(db *sql.DB, obj Model, where string, args ...any) error {
+	if where == "" {
+		return errors.New("updateorcreate: WHERE must be not empty")
+	}
+
+	// create a fresh *T of the same type as obj
+	t := reflect.TypeOf(obj)
+	if t.Kind() != reflect.Ptr {
+		return errors.New("Model must be a pointer to struct")
+	}
+	newObj := reflect.New(t.Elem()).Interface().(Model)
+
+	// try to fetch an existing row into the fresh instance
+	err := Fetch(db, newObj, where, args...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Create(db, obj)
+	}
+	if err != nil {
+		return err
+	}
+
+	return Update(db, obj, where)
+}
+
+func getFields(src any, guard bool) (cols []string, ptrs []any, err error) {
+	rv := reflect.ValueOf(src)
+	if rv.Kind() != reflect.Ptr || rv.IsNil() {
+		err = errors.New("src must be a non-nil pointer to struct")
+		return
+	}
+	rv = rv.Elem()
+	if rv.Kind() != reflect.Struct {
+		err = errors.New("src must point to a struct")
+		return
+	}
+
+	rt := rv.Type()
+	for i := 0; i < rt.NumField(); i++ {
+		fld := rt.Field(i)
+		dbTag := fld.Tag.Get("db")
+		skip := fld.Tag.Get("dbguarded") == "true"
+		if dbTag == "" || (skip && guard) {
+			continue
+		}
+		cols = append(cols, dbTag)
+		ptrs = append(ptrs, rv.Field(i).Addr().Interface())
+	}
+
+	if len(cols) == 0 {
+		err = errors.New("no insertable columns found")
+	}
+	return
 }

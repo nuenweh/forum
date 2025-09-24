@@ -50,6 +50,7 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			`post_comments`,
 			`body TEXT NOT NULL,
 			post_id INTEGER NOT NULL,
+			posted_by INTEGER NOT NULL,
 			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`,
 		),
 		createTable(

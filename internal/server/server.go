@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"fmt"
 	"forum/internal/server/db"
 	"forum/internal/server/handlers"
 	"forum/internal/server/models"
@@ -21,14 +20,32 @@ func Start(address string) error {
 	}
 	defer db.Close()
 
-	users, err := models.ScanAll[models.User](db, "")
+	post := models.Post{
+		ID:       123,
+		Title:    "Old post",
+		PostedBy: 1,
+		PostedAt: time.Now(),
+		Body:     "This is an old post, please delete me",
+	}
+
+	err = models.UpdateOrCreate(db, &post, "id = 1")
 
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	for _, u := range users {
-		fmt.Printf("%#v\n", u)
+	newpost := models.Post{
+		ID:       123,
+		Title:    "New post",
+		PostedBy: 1,
+		PostedAt: time.Now(),
+		Body:     "This is an updated post, please do not delete me",
+	}
+
+	err = models.UpdateOrCreate(db, &newpost, "id = 1")
+
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	mux := handlers.New(db)

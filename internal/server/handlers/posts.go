@@ -55,7 +55,7 @@ func (m *Mux) postShow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err := models.Scan(m.db, &post, "id = "+postID)
+	err := models.Fetch(m.db, &post, "id = "+postID)
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
 		return
@@ -87,10 +87,10 @@ func (m *Mux) postStore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := models.User{}
-	models.Scan(m.db, &user, "name = \""+username+"\"")
+	models.Fetch(m.db, &user, "name = \""+username+"\"")
 
 	post.PostedBy = user.ID
-	err = models.Save(m.db, &post)
+	err = models.Create(m.db, &post)
 	if err != nil {
 		ErrorHandler(w, fmt.Sprint("Failed to write to database: ", err), http.StatusInternalServerError)
 		return
@@ -106,7 +106,7 @@ func (m *Mux) postDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err := models.Scan(m.db, &post, "id = "+postID)
+	err := models.Fetch(m.db, &post, "id = "+postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -129,7 +129,7 @@ func (m *Mux) postUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err := models.Scan(m.db, &post, "id = "+postID)
+	err := models.Fetch(m.db, &post, "id = "+postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -150,7 +150,6 @@ func (m *Mux) postUpdate(w http.ResponseWriter, r *http.Request) {
 
 func getPostID(r *http.Request) string {
 	parts := strings.Split(r.URL.Path, "/")
-	fmt.Printf("%#v\n", parts)
 	if len(parts) != 3 {
 		return ""
 	}

@@ -42,9 +42,9 @@ type Tag struct {
 
 func (Tag) Table() string { return "tags" }
 
-type PostTag struct {
+type PostTagRelation struct {
 	PostID int `json:"post_id" db:"post_id"`
 	TagID  int `json:"tag_id" db:"tag_id"`
 }
 
-func (*PostTag) Table() string { return "post_tags" }
+func (*PostTagRelation) Table() string { return "post_tags" }
