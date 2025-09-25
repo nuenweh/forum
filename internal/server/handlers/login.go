@@ -47,7 +47,7 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := randomString(32)
 
-	sesh := Session{Username: user.Name, Expires: time.Now().Add(SESSION_EXPIRE_TIME)}
+	sesh := Session{UserID: user.ID, Expires: time.Now().Add(SESSION_EXPIRE_TIME)}
 
 	m.sessions.Insert(csrfToken, sesh)
 
@@ -63,24 +63,6 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`{"status":"logged in"}`))
 }
 
-func (m *Mux) CSRFToken(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("sessionid")
-	if err != nil {
-		ErrorHandler(w, "not authenticated", http.StatusUnauthorized)
-		return
-	}
-
-	token, ok := m.sessions.Read(cookie.Value)
-	if !ok {
-		ErrorHandler(w, "invalid session", http.StatusUnauthorized)
-		return
-	}
-
-	json.NewEncoder(w).Encode(map[string]string{
-		"username": token.Username,
-	})
-}
-
 func randomString(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
@@ -92,8 +74,8 @@ func ErrorHandler(w http.ResponseWriter, msg string, code int) {
 }
 
 type Session struct {
-	Username string
-	Expires  time.Time
+	UserID  int
+	Expires time.Time
 }
 
 const SESSION_EXPIRE_TIME = time.Hour * 24 * 30 * 6
