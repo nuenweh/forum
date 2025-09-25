@@ -78,7 +78,7 @@ func Update(db *sql.DB, src Model, where string) error {
 	return err
 }
 
-func FetchAll[T Model](db *sql.DB, where string, args ...any) (result []T, err error) {
+func FetchAll[T Model](db *sql.DB, query string, args ...any) (result []T, err error) {
 	var zero T
 	table := zero.Table()
 
@@ -95,12 +95,8 @@ func FetchAll[T Model](db *sql.DB, where string, args ...any) (result []T, err e
 		return nil, err
 	}
 
-	query := "SELECT " + strings.Join(cols, ", ") + " FROM " + table
-	if where != "" {
-		query += " WHERE " + where
-	}
-
-	rows, err := db.Query(query, args...)
+	finalQuery := "SELECT " + strings.Join(cols, ", ") + " FROM " + table + " " + query
+	rows, err := db.Query(finalQuery, args...)
 	if err != nil {
 		return nil, err
 	}

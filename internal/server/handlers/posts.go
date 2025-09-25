@@ -42,12 +42,27 @@ func (m *Mux) PostEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Mux) PostIndex(w http.ResponseWriter, r *http.Request) {
+	posts, err := models.FetchAll[models.Post](m.db, "")
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println(err)
+		return
+	}
+
+	err = json.NewEncoder(w).Encode(posts)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println(err)
+		return
+	}
 }
 
 func (m *Mux) postShow(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/post" {
-
+	if r.URL.Path == "/posts" {
+		m.PostIndex(w, r)
+		return
 	}
+	fmt.Println("Showing:", r.URL.Path)
 	postID := getPostID(r)
 	if postID == "" {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
