@@ -2,9 +2,9 @@ package server
 
 import (
 	"context"
-	"forum/internal/server/db"
+	"forum/internal/db"
+	"forum/internal/models"
 	"forum/internal/server/handlers"
-	"forum/internal/server/models"
 	"log"
 	"net/http"
 	"os"

@@ -6,7 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"forum/internal/server/models"
+	"forum/internal/models"
+	"forum/internal/pwdhash"
 	"log"
 	"net/http"
 	"time"
@@ -18,18 +19,14 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var creds struct {
-		Name     string `json:"name"`
-		Password string `json:"password"`
-	}
-
+	var creds models.User
 	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
 		ErrorHandler(w, "Invalid body", http.StatusBadRequest)
 		return
 	}
 
 	var user models.User
-	err := models.Fetch(m.db, &user, "name = \""+creds.Name+"\"")
+	err := models.Fetch(m.db, &user, "name = '"+creds.Name+"'")
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
@@ -40,7 +37,7 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if creds.Password != user.Password {
+	if pwdhash.CheckPassword(user.Password, creds.Password) != nil {
 		ErrorHandler(w, "Wrong password", http.StatusUnauthorized)
 		return
 	}

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"forum/internal/server/models"
+	"forum/internal/models"
 	"log"
 	"net/http"
 	"strconv"
@@ -53,6 +53,7 @@ func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Printf("Error showing post ID=%s:%v", postID, err)
 		return
 	}
 
@@ -60,6 +61,7 @@ func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
 	err = json.NewEncoder(w).Encode(post)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Printf("Error showing post ID=%s:%v", postID, err)
 		return
 	}
 }
@@ -85,6 +87,7 @@ func (m *Mux) PostStore(w http.ResponseWriter, r *http.Request) {
 	err = models.Create(m.db, &post)
 	if err != nil {
 		ErrorHandler(w, fmt.Sprint("Failed to write to database: ", err), http.StatusInternalServerError)
+		log.Printf("Error creating post: %v", err)
 		return
 	}
 }
@@ -120,22 +123,18 @@ func (m *Mux) PostUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	_, err := strconv.Atoi(postID)
+
+	if err != nil {
+		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
+	}
+
 	post := models.Post{}
-	err := models.Fetch(m.db, &post, "id = "+postID)
 
-	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "400", http.StatusBadRequest)
-		return
-	}
-	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		return
-	}
-
-	err = models.Update(m.db, &post, "id = "+postID)
+	err = models.UpdateOrCreate(m.db, &post, "id = "+postID)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println(err)
+		log.Println("Error updating", postID, err)
 	}
 }

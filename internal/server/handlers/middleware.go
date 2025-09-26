@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"forum/internal/server/models"
+	"forum/internal/models"
 	"net/http"
 	"strconv"
 	"time"

@@ -2,7 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
-	"forum/internal/server/models"
+	"forum/internal/models"
 	"log"
 	"net/http"
 	"strconv"
@@ -34,7 +34,7 @@ func (m *Mux) React(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error unreacting:", err)
+		log.Println("Error reacting:", err)
 		return
 	}
 }
