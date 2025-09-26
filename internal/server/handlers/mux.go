@@ -22,8 +22,9 @@ func New(db *sql.DB) *Mux {
 	}
 
 	patternFunctions := map[string]func(w http.ResponseWriter, r *http.Request){
-		"GET /":       m.Home,
-		"POST /login": m.Login,
+		"GET /":          m.Home,
+		"POST /login":    m.Login,
+		"POST /register": m.Register,
 
 		"GET /posts/create": m.PostCreate,
 		"GET /posts/edit":   m.PostEdit,

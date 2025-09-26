@@ -72,7 +72,7 @@ func Start(address string) error {
 	defer cancel()
 
 	if err := srv.Shutdown(ctx); err != nil {
-		log.Printf("server shutdown failed: %v", err)
+		log.Printf("server shutdown failed: %v\n", err)
 	}
 
 	log.Println("Success!")

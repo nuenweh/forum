@@ -11,17 +11,14 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"github.com/mattn/go-sqlite3"
 )
 
 func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		ErrorHandler(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
 	var creds models.User
 	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
-		ErrorHandler(w, "Invalid body", http.StatusBadRequest)
+		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
 		return
 	}
 
@@ -44,7 +41,45 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := randomString(32)
 
-	sesh := Session{UserID: user.ID, Expires: time.Now().Add(SESSION_EXPIRE_TIME)}
+	sesh := Session{UserID: user.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
+
+	m.sessions.Insert(csrfToken, sesh)
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     "sessionid",
+		Value:    csrfToken,
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+		Path:     "/",
+	})
+
+	w.Write([]byte(`{"status":"logged in"}`))
+}
+
+func (m *Mux) Register(w http.ResponseWriter, r *http.Request) {
+	var creds models.User
+	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
+		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
+		return
+	}
+
+	err := models.Create(m.db, &creds)
+
+	if err != nil {
+		if sqliteErr, ok := err.(sqlite3.Error); ok && sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
+			ErrorHandler(w, "Username or e-mail is already taken", http.StatusConflict)
+			return
+		}
+
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Printf("Error registering user %s, %s: %v\n", creds.Email, creds.Name, err)
+		return
+	}
+
+	csrfToken := randomString(32)
+
+	sesh := Session{UserID: creds.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
 
 	m.sessions.Insert(csrfToken, sesh)
 
@@ -75,4 +110,4 @@ type Session struct {
 	Expires time.Time
 }
 
-const SESSION_EXPIRE_TIME = time.Hour * 24 * 30 * 6
+const SESSION_EXPIRE_DURATION = time.Hour * 24 * 30 * 6

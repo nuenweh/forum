@@ -53,7 +53,7 @@ func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error showing post ID=%s:%v", postID, err)
+		log.Printf("Error showing post ID=%s:%v\n", postID, err)
 		return
 	}
 
@@ -61,7 +61,7 @@ func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
 	err = json.NewEncoder(w).Encode(post)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error showing post ID=%s:%v", postID, err)
+		log.Printf("Error showing post ID=%s:%v\n", postID, err)
 		return
 	}
 }
