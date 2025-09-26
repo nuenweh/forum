@@ -96,6 +96,7 @@ func FetchAll[T Model](db *sql.DB, query string, args ...any) (result []T, err e
 	}
 
 	finalQuery := "SELECT " + strings.Join(cols, ", ") + " FROM " + table + " " + query
+	fmt.Println(finalQuery)
 	rows, err := db.Query(finalQuery, args...)
 	if err != nil {
 		return nil, err

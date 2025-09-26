@@ -10,6 +10,8 @@ import (
 	"forum/internal/pwdhash"
 	"log"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/mattn/go-sqlite3"
@@ -22,8 +24,17 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if creds.Name == "" && creds.Email == "" {
+		ErrorHandler(w, "Bad request: no username provided", http.StatusBadRequest)
+		return
+	}
+
+	if creds.Name == "" {
+		creds.Name = creds.Email
+	}
+
 	var user models.User
-	err := models.Fetch(m.db, &user, "name = '"+creds.Name+"'")
+	err := models.Fetch(m.db, &user, "name = '"+creds.Name+"' OR email = '"+creds.Name+"'")
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
@@ -53,19 +64,33 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 		Path:     "/",
 	})
+	w.Header().Set("Content-Type", "application/json")
 
 	w.Write([]byte(`{"status":"logged in"}`))
 }
 
 func (m *Mux) Register(w http.ResponseWriter, r *http.Request) {
-	var creds models.User
-	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
+	var credentials models.User
+	if err := json.NewDecoder(r.Body).Decode(&credentials); err != nil {
 		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
 		return
 	}
 
-	err := models.Create(m.db, &creds)
+	invalidFields := validateCredentials(credentials)
+	if len(invalidFields) > 0 {
+		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
+		return
+	}
 
+	hashed, err := pwdhash.HashPassword(credentials.Password)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error hashing password:", err)
+		return
+	}
+
+	credentials.Password = hashed
+	err = models.Create(m.db, &credentials)
 	if err != nil {
 		if sqliteErr, ok := err.(sqlite3.Error); ok && sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
 			ErrorHandler(w, "Username or e-mail is already taken", http.StatusConflict)
@@ -73,14 +98,19 @@ func (m *Mux) Register(w http.ResponseWriter, r *http.Request) {
 		}
 
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error registering user %s, %s: %v\n", creds.Email, creds.Name, err)
+		log.Printf(`Error registering user "%s", "%s": %v\n`, credentials.Email, credentials.Name, err)
+		return
+	}
+
+	err = models.Fetch(m.db, &credentials, `name = '`+credentials.Name+`'`)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Printf(`Error fetching user "%s", "%s" after creating: %v\n`, credentials.Email, credentials.Name, err)
 		return
 	}
 
 	csrfToken := randomString(32)
-
-	sesh := Session{UserID: creds.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
-
+	sesh := Session{UserID: credentials.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
 	m.sessions.Insert(csrfToken, sesh)
 
 	http.SetCookie(w, &http.Cookie{
@@ -92,6 +122,7 @@ func (m *Mux) Register(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 	})
 
+	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"status":"logged in"}`))
 }
 
@@ -106,8 +137,34 @@ func ErrorHandler(w http.ResponseWriter, msg string, code int) {
 }
 
 type Session struct {
-	UserID  int
+	UserID  uint
 	Expires time.Time
 }
 
 const SESSION_EXPIRE_DURATION = time.Hour * 24 * 30 * 6
+
+var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
+
+func validateCredentials(creds models.User) []string {
+	var errs []string
+
+	if creds.Email == "" {
+		errs = append(errs, "no email provided")
+	} else if !emailRegex.MatchString(creds.Email) {
+		errs = append(errs, "bad email format")
+	}
+
+	if creds.Name == "" {
+		errs = append(errs, "no username provided")
+	} else if len(creds.Name) > 32 {
+		errs = append(errs, "username must be under 32 characters")
+	}
+
+	if creds.Password == "" {
+		errs = append(errs, "no password provided")
+	} else if len(creds.Password) < 8 {
+		errs = append(errs, "password must be at least 8 characters")
+	}
+
+	return errs
+}

@@ -38,6 +38,12 @@ func New(db *sql.DB) *Mux {
 
 		"POST /posts/{id}/react":   m.React,
 		"DELETE /posts/{id}/react": m.Unreact,
+
+		"GET /posts/{id}/comments":  m.CommentIndex,
+		"POST /posts/{id}/comments": m.CommentStore,
+		"DELETE /comments/{id}":     m.CommentDestroy,
+		"PUT /comments/{id}":        m.CommentUpdate,
+		"PATCH /comments/{id}":      m.CommentUpdate,
 	}
 	for pattern, fn := range patternFunctions {
 		m.HandleFunc(pattern, fn)

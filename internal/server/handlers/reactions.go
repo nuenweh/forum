@@ -27,8 +27,8 @@ func (m *Mux) React(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reaction.UserID = userID
-	reaction.PostID = postID
+	reaction.UserID = uint(userID)
+	reaction.PostID = uint(postID)
 
 	err = models.UpdateOrCreate(m.db, &reaction, "post_id = "+post)
 
@@ -50,7 +50,7 @@ func (m *Mux) Unreact(w http.ResponseWriter, r *http.Request) {
 	err := models.Delete(
 		m.db, &models.Reaction{},
 		"post_id = "+postID+
-			` AND user_id = `+strconv.Itoa(userID))
+			` AND user_id = `+strconv.Itoa(int(userID)))
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error unreacting:", err)

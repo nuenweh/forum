@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 func (m *Mux) PostCreate(w http.ResponseWriter, r *http.Request) {
@@ -80,10 +81,12 @@ func (m *Mux) PostStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := models.User{}
-	models.Fetch(m.db, &user, "name = "+strconv.Itoa(userID))
+	if errs := validatePost(post); len(errs) != 0 {
+		ErrorHandler(w, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
+		return
+	}
 
-	post.PostedBy = user.ID
+	post.PostedBy = userID
 	err = models.Create(m.db, &post)
 	if err != nil {
 		ErrorHandler(w, fmt.Sprint("Failed to write to database: ", err), http.StatusInternalServerError)
@@ -94,6 +97,16 @@ func (m *Mux) PostStore(w http.ResponseWriter, r *http.Request) {
 
 func (m *Mux) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
+	id, err := strconv.Atoi(postID)
+
+	if err != nil {
+		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
+		return
+	}
+	if id < 0 {
+		ErrorHandler(w, "Bad request: ID must be positive", http.StatusBadRequest)
+		return
+	}
 
 	if !m.IsPostOwner(r, postID) {
 		ErrorHandler(w, "Forbidden", http.StatusForbidden)
@@ -101,7 +114,7 @@ func (m *Mux) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err := models.Fetch(m.db, &post, "id = "+postID)
+	err = models.Fetch(m.db, &post, "id = "+postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -109,32 +122,78 @@ func (m *Mux) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error destroying post:", err)
 		return
 	}
 
-	models.Delete(m.db, &post, "id = "+postID)
+	err = models.Delete(m.db, &post, "id = "+postID)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error destroying post:", err)
+		return
+	}
 }
 
 func (m *Mux) PostUpdate(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
+
+	id, err := strconv.Atoi(postID)
+
+	if err != nil {
+		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
+		return
+	}
+	if id < 0 {
+		ErrorHandler(w, "Bad request: ID must be positive", http.StatusBadRequest)
+		return
+	}
+
+	post := models.Post{}
+
+	err = json.NewDecoder(r.Body).Decode(&post)
+
+	if err != nil {
+		ErrorHandler(w, "Bad request: invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	if errs := validatePost(post); len(errs) != 0 {
+		ErrorHandler(w, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
+		return
+	}
 
 	if !m.IsPostOwner(r, postID) {
 		ErrorHandler(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 
-	_, err := strconv.Atoi(postID)
-
-	if err != nil {
-		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
-	}
-
-	post := models.Post{}
-
 	err = models.UpdateOrCreate(m.db, &post, "id = "+postID)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error updating", postID, err)
+		return
 	}
+}
+
+func validatePost(p models.Post) []string {
+	var errs []string
+
+	if p.Title == "" {
+		errs = append(errs, "title cannot be empty")
+	} else if len(p.Title) > 128 {
+		errs = append(errs, "title must be 128 characters or fewer")
+	}
+
+	if p.PostedBy <= 0 {
+		errs = append(errs, "posted_by must be a positive user ID")
+	}
+
+	if p.Body == "" {
+		errs = append(errs, "body cannot be empty")
+	} else if len(p.Body) > 2000 {
+		errs = append(errs, "body must be 2000 characters or fewer")
+	}
+
+	return errs
 }

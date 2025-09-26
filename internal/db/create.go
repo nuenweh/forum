@@ -48,7 +48,8 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			FOREIGN KEY (tag_id) REFERENCES tags(id)`),
 		createTable(
 			`post_comments`,
-			`body TEXT NOT NULL,
+			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+			body TEXT NOT NULL,
 			post_id INTEGER NOT NULL,
 			posted_by INTEGER NOT NULL,
 			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`,
@@ -69,21 +70,11 @@ func Create(dbPath string) (db *sql.DB, err error) {
 		}
 	}
 
-	indexComments := `CREATE INDEX idx_likes ON post_comments(post_id)`
+	indexComments := `CREATE INDEX IF NOT EXISTS idx_likes ON post_comments(post_id)`
 	_, err = db.Exec(indexComments)
 	if err != nil {
 		return
 	}
-
-	createUser := `
-	INSERT INTO USERS (name, email, password) VALUES ("akimka", "mail@example.com", "12345678")`
-	createMaddie := `
-	INSERT INTO USERS (name, email, password) VALUES ("maddie", "yeah@gmail.com", "12345678")`
-	_, err = db.Exec(createUser)
-	if err != nil {
-		return
-	}
-	_, err = db.Exec(createMaddie)
 	return
 }
 
@@ -96,4 +87,4 @@ func createTable(table, fields string) string {
 	return str
 }
 
-const drop = true
+const drop = false
