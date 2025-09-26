@@ -27,13 +27,13 @@ type Post struct {
 
 func (Post) Table() string { return "posts" }
 
-type Like struct {
-	UserID int `json:"user_id" db:"user_id"`
-	PostID int `json:"post_id" db:"post_id"`
-	Type   int `json:"type" db:"type"`
+type Reaction struct {
+	UserID    int  `json:"user_id" db:"user_id"`
+	PostID    int  `json:"post_id" db:"post_id"`
+	IsDislike bool `json:"is_dislike" db:"is_dislike"`
 }
 
-func (Like) Table() string { return "likes" }
+func (Reaction) Table() string { return "post_reactions" }
 
 type Tag struct {
 	ID   int    `json:"id" db:"id" dbguarded:"true"`

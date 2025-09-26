@@ -39,7 +39,7 @@ func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
 		m.PostIndex(w, r)
 		return
 	}
-	postID := r.FormValue("id")
+	postID := r.PathValue("id")
 	if postID == "" {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
 		return
@@ -74,7 +74,7 @@ func (m *Mux) PostStore(w http.ResponseWriter, r *http.Request) {
 	err := json.NewDecoder(r.Body).Decode(&post)
 
 	if err != nil {
-		ErrorHandler(w, fmt.Sprint("Bad request ", err), http.StatusBadRequest)
+		ErrorHandler(w, "Bad request: invalid json", http.StatusBadRequest)
 		return
 	}
 

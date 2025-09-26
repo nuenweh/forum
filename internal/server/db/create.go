@@ -28,10 +28,10 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			body text,
 			FOREIGN KEY (posted_by) REFERENCES users(id)`),
 		createTable(
-			`post_likes`,
+			`post_reactions`,
 			`user_id INTEGER NOT NULL,
 			post_id INTEGER NOT NULL,
-			type    BOOLEAN NOT NULL,
+			is_dislike    BOOLEAN NOT NULL,
 			PRIMARY KEY (user_id, post_id),
 			FOREIGN KEY (user_id) REFERENCES users(id),
 			FOREIGN KEY (post_id) REFERENCES posts(id)`),
@@ -54,10 +54,10 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`,
 		),
 		createTable(
-			`comment_likes`,
+			`comment_reactions`,
 			`user_id INTEGER NOT NULL,
 			comment_id INTEGER NOT NULL,
-			type    BOOLEAN NOT NULL,
+			is_dislike BOOLEAN NOT NULL,
 			PRIMARY KEY (user_id, comment_id),
 			FOREIGN KEY (user_id) REFERENCES users(id),
 			FOREIGN KEY (comment_id) REFERENCES post_comments(id)`),
@@ -65,7 +65,7 @@ func Create(dbPath string) (db *sql.DB, err error) {
 	for i, query := range tables {
 		_, err = db.Exec(query)
 		if err != nil {
-			return nil, fmt.Errorf("error creating table %d: %w", i+1, err)
+			return nil, fmt.Errorf("error creating table #%d: %w", i+1, err)
 		}
 	}
 
