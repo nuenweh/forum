@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"forum/internal/models"
 	"forum/internal/pwdhash"
 	"log"
@@ -17,7 +18,7 @@ import (
 	"github.com/mattn/go-sqlite3"
 )
 
-func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 	var creds models.User
 	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
 		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
@@ -34,7 +35,7 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var user models.User
-	err := models.Fetch(m.db, &user, "name = '"+creds.Name+"' OR email = '"+creds.Name+"'")
+	err := m.db.Fetch(&user, "name = '"+creds.Name+"' OR email = '"+creds.Name+"'")
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
@@ -69,18 +70,23 @@ func (m *Mux) Login(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`{"status":"logged in"}`))
 }
 
-func (m *Mux) Register(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	var credentials models.User
 	if err := json.NewDecoder(r.Body).Decode(&credentials); err != nil {
 		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
 		return
 	}
 
+	fmt.Println("After json decoding:", "Name:", credentials.Name, "Email:", credentials.Email)
+
 	invalidFields := validateCredentials(credentials)
 	if len(invalidFields) > 0 {
+		fmt.Println("Validation failed")
 		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
+
+	fmt.Println("Validation success")
 
 	hashed, err := pwdhash.HashPassword(credentials.Password)
 	if err != nil {
@@ -89,8 +95,10 @@ func (m *Mux) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	fmt.Println("After password hash:", "Name:", credentials.Name, "Email:", credentials.Email)
+
 	credentials.Password = hashed
-	err = models.Create(m.db, &credentials)
+	err = m.db.Create(&credentials)
 	if err != nil {
 		if sqliteErr, ok := err.(sqlite3.Error); ok && sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
 			ErrorHandler(w, "Username or e-mail is already taken", http.StatusConflict)
@@ -102,7 +110,7 @@ func (m *Mux) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = models.Fetch(m.db, &credentials, `name = '`+credentials.Name+`'`)
+	err = m.db.Fetch(&credentials, `name = '`+credentials.Name+`'`)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Printf(`Error fetching user "%s", "%s" after creating: %v\n`, credentials.Email, credentials.Name, err)

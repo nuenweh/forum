@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func (m *Mux) IsAuthorized(r *http.Request) (user uint, ok bool) {
+func (m *Forum) IsAuthorized(r *http.Request) (user uint, ok bool) {
 	cookie, err := r.Cookie("sessionid")
 	if err != nil {
 		return
@@ -17,24 +17,24 @@ func (m *Mux) IsAuthorized(r *http.Request) (user uint, ok bool) {
 	return sesh.UserID, ok && time.Now().Before(sesh.Expires)
 }
 
-func (m *Mux) IsPostOwner(r *http.Request, id string) bool {
+func (m *Forum) IsPostOwner(r *http.Request, id string) bool {
 	userID, auth := m.IsAuthorized(r)
 	if !auth {
 		return false
 	}
 
 	var post models.Post
-	err := models.Fetch(m.db, &post, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
+	err := m.db.Fetch(&post, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
 	return err == nil && post.PostedBy == userID
 }
 
-func (m *Mux) IsCommentOwner(r *http.Request, id string) bool {
+func (m *Forum) IsCommentOwner(r *http.Request, id string) bool {
 	userID, auth := m.IsAuthorized(r)
 	if !auth {
 		return false
 	}
 
 	var comment models.PostComment
-	err := models.Fetch(m.db, &comment, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
+	err := m.db.Fetch(&comment, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
 	return err == nil && comment.PostedBy == userID
 }

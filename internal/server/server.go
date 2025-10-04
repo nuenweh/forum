@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"forum/internal/db"
-	"forum/internal/models"
 	"forum/internal/server/handlers"
 	"log"
 	"net/http"
@@ -19,34 +18,6 @@ func Start(address string) error {
 		return err
 	}
 	defer db.Close()
-
-	post := models.Post{
-		ID:       123,
-		Title:    "Old post",
-		PostedBy: 1,
-		PostedAt: time.Now(),
-		Body:     "This is an old post, please delete me",
-	}
-
-	err = models.UpdateOrCreate(db, &post, "id = 1")
-
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	newpost := models.Post{
-		ID:       123,
-		Title:    "New post",
-		PostedBy: 1,
-		PostedAt: time.Now(),
-		Body:     "This is an updated post, please do not delete me",
-	}
-
-	err = models.UpdateOrCreate(db, &newpost, "id = 1")
-
-	if err != nil {
-		log.Fatal(err)
-	}
 
 	mux := handlers.New(db)
 	srv := http.Server{
@@ -73,6 +44,7 @@ func Start(address string) error {
 
 	if err := srv.Shutdown(ctx); err != nil {
 		log.Printf("server shutdown failed: %v\n", err)
+		return err
 	}
 
 	log.Println("Success!")

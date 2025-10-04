@@ -8,7 +8,7 @@ import (
 	"strconv"
 )
 
-func (m *Mux) React(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	userID, auth := m.IsAuthorized(r)
 	if !auth {
 		ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
@@ -30,7 +30,7 @@ func (m *Mux) React(w http.ResponseWriter, r *http.Request) {
 	reaction.UserID = uint(userID)
 	reaction.PostID = uint(postID)
 
-	err = models.UpdateOrCreate(m.db, &reaction, "post_id = "+post)
+	err = m.db.UpdateOrCreate(&reaction, "post_id = "+post)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
@@ -39,7 +39,7 @@ func (m *Mux) React(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) Unreact(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	userID, ok := m.IsAuthorized(r)
 	if !ok {
@@ -47,13 +47,34 @@ func (m *Mux) Unreact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := models.Delete(
-		m.db, &models.Reaction{},
+	err := m.db.Delete(
+		&models.Reaction{},
 		"post_id = "+postID+
 			` AND user_id = `+strconv.Itoa(int(userID)))
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error unreacting:", err)
+		return
+	}
+}
+
+func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
+	postID := r.PathValue("id")
+	_, err := strconv.Atoi(postID)
+	if err != nil {
+		ErrorHandler(w, "Bad request", http.StatusBadRequest)
+		return
+	}
+	reactions, err := models.FetchAll[models.Reaction](m.db.DB, "where post_id = "+postID)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error indexing reactions:", err)
+		return
+	}
+	err = json.NewEncoder(w).Encode(reactions)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error indexing reactions:", err)
 		return
 	}
 }

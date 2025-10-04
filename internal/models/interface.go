@@ -9,7 +9,11 @@ import (
 	"strings"
 )
 
-func Fetch(db *sql.DB, dest Model, where string, args ...any) error {
+type DB struct {
+	*sql.DB
+}
+
+func (db *DB) Fetch(dest Model, where string, args ...any) error {
 	table := dest.Table()
 	cols, ptrs, err := getFields(dest, false)
 	if err != nil {
@@ -25,7 +29,7 @@ func Fetch(db *sql.DB, dest Model, where string, args ...any) error {
 	return row.Scan(ptrs...)
 }
 
-func Create(db *sql.DB, src Model) error {
+func (db *DB) Create(src Model) error {
 	table := src.Table()
 	cols, ptrs, err := getFields(src, true)
 	if err != nil {
@@ -43,14 +47,14 @@ func Create(db *sql.DB, src Model) error {
 	return err
 }
 
-func Delete(db *sql.DB, src Model, where string) error {
+func (db *DB) Delete(src Model, where string) error {
 	table := src.Table()
 	query := fmt.Sprintln("DELETE FROM", table, "WHERE", where)
 	_, err := db.Exec(query)
 	return err
 }
 
-func Update(db *sql.DB, src Model, where string) error {
+func (db *DB) Update(src Model, where string) error {
 	if where == "" {
 		return errors.New("UPDATE: WHERE query must not be empty")
 	}
@@ -131,7 +135,7 @@ func FetchAll[T Model](db *sql.DB, query string, args ...any) (result []T, err e
 	return result, nil
 }
 
-func UpdateOrCreate(db *sql.DB, obj Model, where string, args ...any) error {
+func (db *DB) UpdateOrCreate(obj Model, where string, args ...any) error {
 	if where == "" {
 		return errors.New("updateorcreate: WHERE must be not empty")
 	}
@@ -144,15 +148,15 @@ func UpdateOrCreate(db *sql.DB, obj Model, where string, args ...any) error {
 	newObj := reflect.New(t.Elem()).Interface().(Model)
 
 	// try to fetch an existing row into the fresh instance
-	err := Fetch(db, newObj, where, args...)
+	err := db.Fetch(newObj, where, args...)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Create(db, obj)
+		return db.Create(obj)
 	}
 	if err != nil {
 		return err
 	}
 
-	return Update(db, obj, where)
+	return db.Update(obj, where)
 }
 
 func getFields(src any, guard bool) (cols []string, ptrs []any, err error) {

@@ -13,9 +13,9 @@ import (
 	"unicode/utf8"
 )
 
-func (m *Mux) CommentIndex(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
-	posts, err := models.FetchAll[models.PostComment](m.db, "WHERE post_id = "+postID)
+	posts, err := models.FetchAll[models.PostComment](m.db.DB, "WHERE post_id = "+postID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println(err)
@@ -31,7 +31,7 @@ func (m *Mux) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) CommentStore(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	postPath := r.PathValue("id")
 	postID, err := strconv.ParseUint(postPath, 0, 0)
 
@@ -60,7 +60,7 @@ func (m *Mux) CommentStore(w http.ResponseWriter, r *http.Request) {
 
 	comment.PostedBy = userID
 	comment.PostID = uint(postID)
-	err = models.Create(m.db, &comment)
+	err = m.db.Create(&comment)
 	if err != nil {
 		ErrorHandler(w, fmt.Sprint("Failed to write to database: ", err), http.StatusInternalServerError)
 		log.Printf("Error creating post: %v", err)
@@ -68,7 +68,7 @@ func (m *Mux) CommentStore(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) CommentDestroy(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 	commentID := r.PathValue("id")
 
 	if !m.IsPostOwner(r, commentID) {
@@ -77,7 +77,7 @@ func (m *Mux) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	comment := models.PostComment{}
-	err := models.Fetch(m.db, &comment, "id = "+commentID)
+	err := m.db.Fetch(&comment, "id = "+commentID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -89,7 +89,7 @@ func (m *Mux) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = models.Delete(m.db, &comment, "id = "+commentID)
+	err = m.db.Delete(&comment, "id = "+commentID)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Can't destroy comment:", err)
@@ -97,7 +97,7 @@ func (m *Mux) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) CommentUpdate(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) CommentUpdate(w http.ResponseWriter, r *http.Request) {
 	commentPath := r.PathValue("id")
 
 	id, err := strconv.Atoi(commentPath)
@@ -130,7 +130,7 @@ func (m *Mux) CommentUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = models.UpdateOrCreate(m.db, &comment, "id = "+commentPath)
+	err = m.db.UpdateOrCreate(&comment, "id = "+commentPath)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)

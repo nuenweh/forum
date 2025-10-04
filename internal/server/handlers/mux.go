@@ -2,26 +2,27 @@ package handlers
 
 import (
 	"database/sql"
+	"forum/internal/models"
 	"net/http"
 
 	"github.com/nuenweh/syncmap"
 )
 
-type Mux struct {
+type Forum struct {
 	*http.ServeMux
-	db       *sql.DB
+	db       *models.DB
 	sessions *syncmap.SyncMap[string, Session]
 }
 
-func New(db *sql.DB) *Mux {
+func New(db *sql.DB) *Forum {
 	store := syncmap.New[string, Session](1)
-	m := &Mux{
+	m := &Forum{
 		ServeMux: http.NewServeMux(),
-		db:       db,
+		db:       &models.DB{DB: db},
 		sessions: store,
 	}
 
-	patternFunctions := map[string]func(w http.ResponseWriter, r *http.Request){
+	patternFunctions := map[string]http.HandlerFunc{
 		"GET /":          m.Home,
 		"POST /login":    m.Login,
 		"POST /register": m.Register,
@@ -36,14 +37,18 @@ func New(db *sql.DB) *Mux {
 		"PUT /posts/{id}":    m.PostUpdate,
 		"PATCH /posts/{id}":  m.PostUpdate,
 
-		"POST /posts/{id}/react":   m.React,
-		"DELETE /posts/{id}/react": m.Unreact,
+		"POST /posts/{id}/react":   m.ReactionStore,
+		"DELETE /posts/{id}/react": m.ReactionDestroy,
 
 		"GET /posts/{id}/comments":  m.CommentIndex,
 		"POST /posts/{id}/comments": m.CommentStore,
 		"DELETE /comments/{id}":     m.CommentDestroy,
 		"PUT /comments/{id}":        m.CommentUpdate,
 		"PATCH /comments/{id}":      m.CommentUpdate,
+
+		"GET /posts/{id}/likes":    m.ReactionIndex,
+		"POST /posts/{id}/likes":   m.ReactionStore,
+		"DELETE /posts/{id}/likes": m.ReactionDestroy,
 	}
 	for pattern, fn := range patternFunctions {
 		m.HandleFunc(pattern, fn)

@@ -2,7 +2,7 @@ package handlers
 
 import "net/http"
 
-func (m *Mux) Home(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) Home(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
 	}

@@ -12,14 +12,14 @@ import (
 	"strings"
 )
 
-func (m *Mux) PostCreate(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) PostCreate(w http.ResponseWriter, r *http.Request) {
 }
 
-func (m *Mux) PostEdit(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) PostEdit(w http.ResponseWriter, r *http.Request) {
 }
 
-func (m *Mux) PostIndex(w http.ResponseWriter, r *http.Request) {
-	posts, err := models.FetchAll[models.Post](m.db, "")
+func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
+	posts, err := models.FetchAll[models.Post](m.db.DB, "")
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println(err)
@@ -35,7 +35,7 @@ func (m *Mux) PostIndex(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/posts" {
 		m.PostIndex(w, r)
 		return
@@ -47,7 +47,7 @@ func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err := models.Fetch(m.db, &post, "id = "+postID)
+	err := m.db.Fetch(&post, "id = "+postID)
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
 		return
@@ -67,7 +67,7 @@ func (m *Mux) PostShow(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) PostStore(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 	userID, auth := m.IsAuthorized(r)
 	if !auth {
 		ErrorHandler(w, "Unathorized", http.StatusUnauthorized)
@@ -87,7 +87,7 @@ func (m *Mux) PostStore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post.PostedBy = userID
-	err = models.Create(m.db, &post)
+	err = m.db.Create(&post)
 	if err != nil {
 		ErrorHandler(w, fmt.Sprint("Failed to write to database: ", err), http.StatusInternalServerError)
 		log.Printf("Error creating post: %v", err)
@@ -95,7 +95,7 @@ func (m *Mux) PostStore(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) PostDestroy(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	id, err := strconv.Atoi(postID)
 
@@ -114,7 +114,7 @@ func (m *Mux) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err = models.Fetch(m.db, &post, "id = "+postID)
+	err = m.db.Fetch(&post, "id = "+postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -126,7 +126,7 @@ func (m *Mux) PostDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = models.Delete(m.db, &post, "id = "+postID)
+	err = m.db.Delete(&post, "id = "+postID)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error destroying post:", err)
@@ -134,7 +134,7 @@ func (m *Mux) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Mux) PostUpdate(w http.ResponseWriter, r *http.Request) {
+func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 
 	id, err := strconv.Atoi(postID)
@@ -167,7 +167,7 @@ func (m *Mux) PostUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = models.UpdateOrCreate(m.db, &post, "id = "+postID)
+	err = m.db.UpdateOrCreate(&post, "id = "+postID)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
