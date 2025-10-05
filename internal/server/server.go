@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"forum/internal/db"
-	"forum/internal/server/handlers"
+	"forum/internal/server/forum"
 	"log"
 	"net/http"
 	"os"
@@ -19,7 +19,7 @@ func Start(address string) error {
 	}
 	defer db.Close()
 
-	mux := handlers.New(db)
+	mux := forum.New(db)
 	srv := http.Server{
 		Addr:    address,
 		Handler: mux,

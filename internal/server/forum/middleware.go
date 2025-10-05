@@ -1,4 +1,4 @@
-package handlers
+package forum
 
 import (
 	"forum/internal/models"
@@ -13,7 +13,7 @@ func (m *Forum) IsAuthorized(r *http.Request) (user uint, ok bool) {
 		return
 	}
 
-	sesh, ok := m.sessions.Read(cookie.Value)
+	sesh, ok := m.sessions.GetSession(cookie.Value)
 	return sesh.UserID, ok && time.Now().Before(sesh.Expires)
 }
 

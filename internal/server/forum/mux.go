@@ -1,25 +1,23 @@
-package handlers
+package forum
 
 import (
 	"database/sql"
 	"forum/internal/models"
 	"net/http"
-
-	"github.com/nuenweh/syncmap"
 )
 
 type Forum struct {
 	*http.ServeMux
 	db       *models.DB
-	sessions *syncmap.SyncMap[string, Session]
+	sessions *Sessions
 }
 
 func New(db *sql.DB) *Forum {
-	store := syncmap.New[string, Session](1)
+	sessions := newSessions()
 	m := &Forum{
 		ServeMux: http.NewServeMux(),
 		db:       &models.DB{DB: db},
-		sessions: store,
+		sessions: sessions,
 	}
 
 	patternFunctions := map[string]http.HandlerFunc{
