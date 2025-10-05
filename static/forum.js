@@ -1,6 +1,4 @@
-const apiLink = "https://hacker-news.firebaseio.com/v0";
-const algoliaApiLink = "https://hn.algolia.com/api/v1/search_by_date";
-
+const apiLink = "/api";
 async function getItem(id, cache = {}) {
     let data = cache[id];
     if (data !== undefined) {
@@ -28,12 +26,6 @@ async function getPage(type, start, stop, cache) {
     const ids = stories.slice(start, stop);
     const items = await Promise.all(ids.map((id) => getItem(id, cache)));
     return items;
-}
-
-async function fetchPollsFromAlgolia(page = 0) {
-    const res = await fetch(algoliaApiLink + "?tags=poll&page=" + page);
-    const data = await res.json();
-    return data.hits;
 }
 
 export { getItem, getPage, getStories };

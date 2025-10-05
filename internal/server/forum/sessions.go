@@ -14,7 +14,7 @@ func newSessions() *Sessions {
 	}
 }
 
-func (s *Sessions) Insert(token string, sesh Session) {
+func (s *Sessions) Save(token string, sesh Session) {
 	s.tokenSessions.Insert(token, sesh)
 	s.userTokens.Insert(int(sesh.UserID), token)
 }

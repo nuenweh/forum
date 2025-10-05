@@ -21,7 +21,9 @@ func New(db *sql.DB) *Forum {
 	}
 
 	patternFunctions := map[string]http.HandlerFunc{
-		"GET /":          m.Home,
+		"GET /": ServeHTML("index.html"),
+
+		"GET /login":     ServeHTML("login.html"),
 		"POST /login":    m.Login,
 		"POST /register": m.Register,
 
@@ -51,5 +53,7 @@ func New(db *sql.DB) *Forum {
 	for pattern, fn := range patternFunctions {
 		m.HandleFunc(pattern, fn)
 	}
+	fs := http.FileServer(http.Dir("static"))
+	m.Handle("GET /static/", http.StripPrefix("/static", fs))
 	return m
 }

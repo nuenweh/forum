@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"forum/internal/models"
 	"forum/internal/pwdhash"
+	"io"
 	"log"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -18,24 +20,45 @@ import (
 	"github.com/mattn/go-sqlite3"
 )
 
+func (m *Forum) ShowLoginForm(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		ErrorHandler(w, "Not found", http.StatusNotFound)
+		return
+	}
+	if r.Method != http.MethodGet {
+		ErrorHandler(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	data, err := os.Open("html/login.html")
+	if err != nil {
+		log.Println("Error serving home page:", err)
+		ErrorHandler(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	io.Copy(w, data)
+}
+
 func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
-	var creds models.User
-	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
+	var credentials models.User
+	if err := json.NewDecoder(r.Body).Decode(&credentials); err != nil {
 		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
 		return
 	}
 
-	if creds.Name == "" && creds.Email == "" {
+	if credentials.Name == "" && credentials.Email == "" {
 		ErrorHandler(w, "Bad request: no username provided", http.StatusBadRequest)
 		return
 	}
 
-	if creds.Name == "" {
-		creds.Name = creds.Email
+	if credentials.Name == "" {
+		credentials.Name = credentials.Email
 	}
 
 	var user models.User
-	err := m.db.Fetch(&user, "name = '"+creds.Name+"' OR email = '"+creds.Name+"'")
+	err := m.db.Fetch(&user, "name = '"+credentials.Name+"' OR email = '"+credentials.Name+"'")
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
@@ -46,7 +69,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if pwdhash.CheckPassword(user.Password, creds.Password) != nil {
+	if pwdhash.CheckPassword(user.Password, credentials.Password) != nil {
 		ErrorHandler(w, "Wrong password", http.StatusUnauthorized)
 		return
 	}
@@ -55,7 +78,11 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 
 	sesh := Session{UserID: user.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
 
-	m.sessions.Insert(csrfToken, sesh)
+	fmt.Println("user successfully logged in:", credentials.Name)
+	fmt.Println("session expires at:", sesh.Expires.UTC())
+	fmt.Println()
+
+	m.sessions.Save(csrfToken, sesh)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sessionid",
@@ -64,6 +91,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 		Path:     "/",
+		Expires:  sesh.Expires,
 	})
 	w.Header().Set("Content-Type", "application/json")
 
@@ -119,7 +147,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := randomString(32)
 	sesh := Session{UserID: credentials.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
-	m.sessions.Insert(csrfToken, sesh)
+	m.sessions.Save(csrfToken, sesh)
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sessionid",
@@ -128,6 +156,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 		Path:     "/",
+		Expires:  sesh.Expires,
 	})
 
 	w.Header().Set("Content-Type", "application/json")
