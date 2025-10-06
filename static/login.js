@@ -1,8 +1,8 @@
-document.getElementById("loginForm").addEventListener("submit", async (e) => {
+document.getElementById("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const nameOrEmail = document.getElementById("username").value.trim();
     const password = document.getElementById("password").value;
-    const errorMsg = document.getElementById("errorMsg");
+    const errorMsg = document.getElementById("error-msg");
 
     errorMsg.textContent = "";
 
@@ -26,8 +26,7 @@ document.getElementById("loginForm").addEventListener("submit", async (e) => {
 
         const data = await res.json();
         console.log("Login success:", data);
-        // Example redirect after login:
-        window.location.href = "/forum.html";
+        window.location.href = "/";
     } catch (err) {
         console.error(err);
         errorMsg.textContent = "Network error or server not reachable.";

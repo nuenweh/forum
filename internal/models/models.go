@@ -50,7 +50,7 @@ type PostTagRelation struct {
 func (PostTagRelation) Table() string { return "post_tags" }
 
 type PostComment struct {
-	ID       int       `json:"id" db:"id" dbguarded:"true"`
+	ID       uint      `json:"id" db:"id" dbguarded:"true"`
 	Body     string    `json:"body" db:"body"`
 	PostID   uint      `json:"post_id" db:"post_id"`
 	PostedBy uint      `json:"posted_by" db:"posted_by"`

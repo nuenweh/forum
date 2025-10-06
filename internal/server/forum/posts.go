@@ -81,18 +81,21 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	fmt.Println("Got a post store:", post)
+
 	if errs := validatePost(post); len(errs) != 0 {
 		ErrorHandler(w, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
 		return
 	}
 
 	post.PostedBy = userID
-	err = m.db.Create(&post)
+	post.ID, err = m.db.Create(&post)
 	if err != nil {
-		ErrorHandler(w, fmt.Sprint("Failed to write to database: ", err), http.StatusInternalServerError)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Printf("Error creating post: %v", err)
 		return
 	}
+	json.NewEncoder(w).Encode(post.ID)
 }
 
 func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {

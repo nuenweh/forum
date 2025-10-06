@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"forum/internal/models"
 	"log"
 	"net/http"
@@ -60,12 +59,13 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 
 	comment.PostedBy = userID
 	comment.PostID = uint(postID)
-	err = m.db.Create(&comment)
+	comment.ID, err = m.db.Create(&comment)
 	if err != nil {
-		ErrorHandler(w, fmt.Sprint("Failed to write to database: ", err), http.StatusInternalServerError)
-		log.Printf("Error creating post: %v", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Printf("Error creating comment: %v", err)
 		return
 	}
+	json.NewEncoder(w).Encode(comment.ID)
 }
 
 func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {

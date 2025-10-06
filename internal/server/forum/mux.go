@@ -4,6 +4,9 @@ import (
 	"database/sql"
 	"forum/internal/models"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 )
 
 type Forum struct {
@@ -21,39 +24,48 @@ func New(db *sql.DB) *Forum {
 	}
 
 	patternFunctions := map[string]http.HandlerFunc{
-		"GET /": ServeHTML("index.html"),
+		"GET /": ServeHome,
 
-		"GET /login":     ServeHTML("login.html"),
-		"POST /login":    m.Login,
+		"GET /login":  ServeHTML("login.html"),
+		"POST /login": m.Login,
+
+		"GET /register":  ServeHTML("register.html"),
 		"POST /register": m.Register,
 
-		"GET /posts/create": m.PostCreate,
-		"GET /posts/edit":   m.PostEdit,
-		"GET /posts":        m.PostIndex,
-		"GET /posts/{id}":   m.PostShow,
+		"GET /posts/create":      m.PostCreate,
+		"GET /posts/edit":        m.PostEdit,
+		"GET /api/posts":         m.PostIndex,
+		"GET /api/posts/{id}":    m.PostShow,
+		"POST /api/posts":        m.PostStore,
+		"DELETE /api/posts/{id}": m.PostDestroy,
+		"PUT /api/posts/{id}":    m.PostUpdate,
+		"PATCH /api/posts/{id}":  m.PostUpdate,
 
-		"POST /posts":        m.PostStore,
-		"DELETE /posts/{id}": m.PostDestroy,
-		"PUT /posts/{id}":    m.PostUpdate,
-		"PATCH /posts/{id}":  m.PostUpdate,
+		"GET /api/posts/{id}/comments":  m.CommentIndex,
+		"POST /api/posts/{id}/comments": m.CommentStore,
+		"DELETE /api/comments/{id}":     m.CommentDestroy,
+		"PUT /api/comments/{id}":        m.CommentUpdate,
+		"PATCH /api/comments/{id}":      m.CommentUpdate,
 
-		"POST /posts/{id}/react":   m.ReactionStore,
-		"DELETE /posts/{id}/react": m.ReactionDestroy,
-
-		"GET /posts/{id}/comments":  m.CommentIndex,
-		"POST /posts/{id}/comments": m.CommentStore,
-		"DELETE /comments/{id}":     m.CommentDestroy,
-		"PUT /comments/{id}":        m.CommentUpdate,
-		"PATCH /comments/{id}":      m.CommentUpdate,
-
-		"GET /posts/{id}/likes":    m.ReactionIndex,
-		"POST /posts/{id}/likes":   m.ReactionStore,
-		"DELETE /posts/{id}/likes": m.ReactionDestroy,
+		"GET /api/posts/{id}/reactions":    m.ReactionIndex,
+		"POST /api/posts/{id}/reactions":   m.ReactionStore,
+		"DELETE /api/posts/{id}/reactions": m.ReactionDestroy,
 	}
 	for pattern, fn := range patternFunctions {
 		m.HandleFunc(pattern, fn)
 	}
-	fs := http.FileServer(http.Dir("static"))
-	m.Handle("GET /static/", http.StripPrefix("/static", fs))
+
+	staticFilesLocation := "static"
+	fs := http.FileServer(http.FS(os.DirFS(staticFilesLocation)))
+	staticFilesHandler := http.StripPrefix("/static/", fs)
+	m.HandleFunc("GET /static/", func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/static/")
+		path = filepath.Join(staticFilesLocation, path)
+		if path == staticFilesLocation {
+			ErrorHandler(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		staticFilesHandler.ServeHTTP(w, r)
+	})
 	return m
 }

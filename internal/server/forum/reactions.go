@@ -37,6 +37,7 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 		log.Println("Error reacting:", err)
 		return
 	}
+	json.NewEncoder(w).Encode(nil)
 }
 
 func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {

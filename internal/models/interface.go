@@ -29,11 +29,11 @@ func (db *DB) Fetch(dest Model, where string, args ...any) error {
 	return row.Scan(ptrs...)
 }
 
-func (db *DB) Create(src Model) error {
+func (db *DB) Create(src Model) (id uint, err error) {
 	table := src.Table()
 	cols, ptrs, err := getFields(src, true)
 	if err != nil {
-		return err
+		return
 	}
 	placeholders := slices.Repeat([]string{"?"}, len(cols))
 	query := fmt.Sprintf(
@@ -43,8 +43,13 @@ func (db *DB) Create(src Model) error {
 		strings.Join(placeholders, ", "),
 	)
 
-	_, err = db.Exec(query, ptrs...)
-	return err
+	res, err := db.Exec(query, ptrs...)
+	if err != nil {
+		return
+	}
+	newID, err := res.LastInsertId()
+	id = uint(newID)
+	return
 }
 
 func (db *DB) Delete(src Model, where string) error {
@@ -100,7 +105,6 @@ func FetchAll[T Model](db *sql.DB, query string, args ...any) (result []T, err e
 	}
 
 	finalQuery := "SELECT " + strings.Join(cols, ", ") + " FROM " + table + " " + query
-	fmt.Println(finalQuery)
 	rows, err := db.Query(finalQuery, args...)
 	if err != nil {
 		return nil, err
@@ -150,7 +154,8 @@ func (db *DB) UpdateOrCreate(obj Model, where string, args ...any) error {
 	// try to fetch an existing row into the fresh instance
 	err := db.Fetch(newObj, where, args...)
 	if errors.Is(err, sql.ErrNoRows) {
-		return db.Create(obj)
+		_, err = db.Create(obj)
+		return err
 	}
 	if err != nil {
 		return err

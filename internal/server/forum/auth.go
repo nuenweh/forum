@@ -105,16 +105,11 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Println("After json decoding:", "Name:", credentials.Name, "Email:", credentials.Email)
-
 	invalidFields := validateCredentials(credentials)
 	if len(invalidFields) > 0 {
-		fmt.Println("Validation failed")
-		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
+		ErrorHandler(w, strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
-
-	fmt.Println("Validation success")
 
 	hashed, err := pwdhash.HashPassword(credentials.Password)
 	if err != nil {
@@ -123,10 +118,8 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Println("After password hash:", "Name:", credentials.Name, "Email:", credentials.Email)
-
 	credentials.Password = hashed
-	err = m.db.Create(&credentials)
+	_, err = m.db.Create(&credentials)
 	if err != nil {
 		if sqliteErr, ok := err.(sqlite3.Error); ok && sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
 			ErrorHandler(w, "Username or e-mail is already taken", http.StatusConflict)
