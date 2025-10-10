@@ -19,7 +19,7 @@ func (m *Forum) PostEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
-	posts, err := models.FetchAll[models.Post](m.db.DB, "")
+	posts, err := models.FetchAll[models.Post](m.DB.DB, "")
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println(err)
@@ -47,7 +47,7 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err := m.db.Fetch(&post, "id = "+postID)
+	err := m.DB.Fetch(&post, "id = "+postID)
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
 		return
@@ -89,7 +89,7 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post.PostedBy = userID
-	post.ID, err = m.db.Create(&post)
+	post.ID, err = m.DB.Create(&post)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Printf("Error creating post: %v", err)
@@ -117,7 +117,7 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err = m.db.Fetch(&post, "id = "+postID)
+	err = m.DB.Fetch(&post, "id = "+postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -129,7 +129,7 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.db.Delete(&post, "id = "+postID)
+	err = m.DB.Delete(&post, "id = "+postID)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error destroying post:", err)
@@ -170,7 +170,7 @@ func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.db.UpdateOrCreate(&post, "id = "+postID)
+	err = m.DB.UpdateOrCreate(&post, "id = "+postID)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)

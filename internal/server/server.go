@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"flag"
 	"forum/internal/db"
 	"forum/internal/server/forum"
 	"log"
@@ -13,17 +14,28 @@ import (
 )
 
 func Start(address string) error {
-	db, err := db.Create(DB_PATH)
+	database, err := db.Create(DB_PATH)
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer database.Close()
 
-	mux := forum.New(db)
+	seed := flag.Bool("seed", false, "use for seeding the database")
+	flag.Parse()
+
+	mux := forum.New(database)
 	srv := http.Server{
 		Addr:    address,
 		Handler: mux,
 	}
+
+	if *seed {
+		err = db.Seed(mux.DB)
+		if err != nil {
+			return err
+		}
+	}
+
 	// shutdown signal
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
@@ -47,7 +59,6 @@ func Start(address string) error {
 		return err
 	}
 
-	log.Println("Success!")
 	return nil
 }
 

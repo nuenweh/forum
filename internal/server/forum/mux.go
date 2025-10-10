@@ -11,7 +11,7 @@ import (
 
 type Forum struct {
 	*http.ServeMux
-	db       *models.DB
+	DB       *models.DB
 	sessions *Sessions
 }
 
@@ -19,7 +19,7 @@ func New(db *sql.DB) *Forum {
 	sessions := newSessions()
 	m := &Forum{
 		ServeMux: http.NewServeMux(),
-		db:       &models.DB{DB: db},
+		DB:       &models.DB{DB: db},
 		sessions: sessions,
 	}
 

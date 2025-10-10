@@ -30,7 +30,7 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	reaction.UserID = uint(userID)
 	reaction.PostID = uint(postID)
 
-	err = m.db.UpdateOrCreate(&reaction, "post_id = "+post)
+	err = m.DB.UpdateOrCreate(&reaction, "post_id = "+post)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
@@ -48,7 +48,7 @@ func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := m.db.Delete(
+	err := m.DB.Delete(
 		&models.Reaction{},
 		"post_id = "+postID+
 			` AND user_id = `+strconv.Itoa(int(userID)))
@@ -66,13 +66,13 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler(w, "Bad request", http.StatusBadRequest)
 		return
 	}
-	reactions, err := models.FetchAll[models.Reaction](m.db.DB, "where post_id = "+postID)
+	reactions, err := models.FetchAll[models.Reaction](m.DB.DB, "where post_id = "+postID)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error indexing reactions:", err)
 		return
 	}
-	err = json.NewEncoder(w).Encode(reactions)
+	err = json.NewEncoder(w).Encode(len(reactions))
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error indexing reactions:", err)

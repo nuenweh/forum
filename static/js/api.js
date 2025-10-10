@@ -74,16 +74,15 @@ async function getPostReactions(postID) {
 }
 
 async function likePost(postID, user_id) {
-    return apiRest(`posts/${postID}/reactions`, { user_id, is_dislike: false });
+    return apiRest(`posts/${postID}/reactions`, { is_dislike: false });
 }
 
 async function dislikePost(postID, user_id) {
-    return apiRest(`posts/${postID}/reactions`, { user_id, is_dislike: true });
+    return apiRest(`posts/${postID}/reactions`, { is_dislike: true });
 }
 
 async function unreact(postID, user_id) {
-    // Backend doesn't expect body for DELETE, but we'll include user_id for clarity
-    return apiRest(`posts/${postID}/reactions`, { user_id }, "DELETE");
+    return apiRest(`posts/${postID}/reactions`, null, "DELETE");
 }
 
 /* EXPORTS */

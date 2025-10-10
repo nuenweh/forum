@@ -58,7 +58,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var user models.User
-	err := m.db.Fetch(&user, "name = '"+credentials.Name+"' OR email = '"+credentials.Name+"'")
+	err := m.DB.Fetch(&user, "name = '"+credentials.Name+"' OR email = '"+credentials.Name+"'")
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
@@ -119,7 +119,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	credentials.Password = hashed
-	_, err = m.db.Create(&credentials)
+	_, err = m.DB.Create(&credentials)
 	if err != nil {
 		if sqliteErr, ok := err.(sqlite3.Error); ok && sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
 			ErrorHandler(w, "Username or e-mail is already taken", http.StatusConflict)
@@ -131,7 +131,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.db.Fetch(&credentials, `name = '`+credentials.Name+`'`)
+	err = m.DB.Fetch(&credentials, `name = '`+credentials.Name+`'`)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Printf(`Error fetching user "%s", "%s" after creating: %v\n`, credentials.Email, credentials.Name, err)

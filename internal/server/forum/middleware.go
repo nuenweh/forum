@@ -24,7 +24,7 @@ func (m *Forum) IsPostOwner(r *http.Request, id string) bool {
 	}
 
 	var post models.Post
-	err := m.db.Fetch(&post, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
+	err := m.DB.Fetch(&post, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
 	return err == nil && post.PostedBy == userID
 }
 
@@ -35,6 +35,6 @@ func (m *Forum) IsCommentOwner(r *http.Request, id string) bool {
 	}
 
 	var comment models.PostComment
-	err := m.db.Fetch(&comment, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
+	err := m.DB.Fetch(&comment, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
 	return err == nil && comment.PostedBy == userID
 }
