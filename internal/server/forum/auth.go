@@ -58,7 +58,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var user models.User
-	err := m.DB.Fetch(&user, "name = '"+credentials.Name+"' OR email = '"+credentials.Name+"'")
+	err := m.DB.Fetch(&user, "name = '"+credentials.Name+"' COLLATE NOCASE OR email = '"+credentials.Name+"' COLLATE NOCASE")
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return

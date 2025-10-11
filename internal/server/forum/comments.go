@@ -4,25 +4,56 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"forum/internal/models"
 	"log"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
 func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
-	posts, err := models.FetchAll[models.PostComment](m.DB.DB, "WHERE post_id = "+postID)
+	comments, err := models.FetchAll[*models.PostComment](m.DB, "WHERE post_id = "+postID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println(err)
 		return
 	}
 
+	commentsWithUsers := make([]struct {
+		ID       uint      `json:"id"`
+		PostedBy string    `json:"posted_by"`
+		Body     string    `json:"body"`
+		PostedAt time.Time `json:"posted_at"`
+	}, 0, len(comments))
+
+	for _, comment := range comments {
+		var user models.User
+		err = m.DB.Fetch(&user, "id = "+strconv.FormatUint(uint64(comment.PostedBy), 10))
+		if err != nil {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			fmt.Print("Error while fetching username for post ", comment.ID, ": ", err)
+			return
+		}
+
+		commentsWithUsers = append(commentsWithUsers, struct {
+			ID       uint      `json:"id"`
+			PostedBy string    `json:"posted_by"`
+			Body     string    `json:"body"`
+			PostedAt time.Time `json:"posted_at"`
+		}{
+			ID:       comment.ID,
+			PostedBy: user.Name,
+			Body:     comment.Body,
+			PostedAt: comment.PostedAt,
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	err = json.NewEncoder(w).Encode(posts)
+	err = json.NewEncoder(w).Encode(commentsWithUsers)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println(err)

@@ -87,7 +87,7 @@ func (db *DB) Update(src Model, where string) error {
 	return err
 }
 
-func FetchAll[T Model](db *sql.DB, query string, args ...any) (result []T, err error) {
+func FetchAll[T Model](db *DB, query string, args ...any) (result []T, err error) {
 	var zero T
 	table := zero.Table()
 

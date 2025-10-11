@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func (m *Forum) PostCreate(w http.ResponseWriter, r *http.Request) {
@@ -19,15 +20,47 @@ func (m *Forum) PostEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
-	posts, err := models.FetchAll[models.Post](m.DB.DB, "")
+	posts, err := models.FetchAll[*models.Post](m.DB, "ORDER BY id DESC")
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println(err)
 		return
 	}
 
+	postsWithUsers := make([]struct {
+		ID       uint      `json:"id"`
+		PostedBy string    `json:"posted_by"`
+		Title    string    `json:"title"`
+		Body     string    `json:"body"`
+		PostedAt time.Time `json:"posted_at"`
+	}, 0, len(posts))
+
+	for _, post := range posts {
+		var user models.User
+		err = m.DB.Fetch(&user, "id = "+strconv.FormatUint(uint64(post.PostedBy), 10))
+		if err != nil {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			fmt.Print("Error while fetching username for post ", post.ID, ": ", err)
+			return
+		}
+
+		postsWithUsers = append(postsWithUsers, struct {
+			ID       uint      `json:"id"`
+			PostedBy string    `json:"posted_by"`
+			Title    string    `json:"title"`
+			Body     string    `json:"body"`
+			PostedAt time.Time `json:"posted_at"`
+		}{
+			ID:       post.ID,
+			PostedBy: user.Name,
+			Title:    post.Title,
+			Body:     post.Body,
+			PostedAt: post.PostedAt,
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	err = json.NewEncoder(w).Encode(posts)
+	err = json.NewEncoder(w).Encode(postsWithUsers)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println(err)
@@ -46,8 +79,14 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	_, err := strconv.Atoi(postID)
+
+	if err != nil {
+		ErrorHandler(w, "post ID must be a positive integer", http.StatusBadRequest)
+	}
+
 	post := models.Post{}
-	err := m.DB.Fetch(&post, "id = "+postID)
+	err = m.DB.Fetch(&post, "id = "+postID)
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
 		return

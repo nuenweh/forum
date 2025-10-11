@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"flag"
 	"fmt"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -16,7 +17,7 @@ func Create(dbPath string) (db *sql.DB, err error) {
 		createTable(
 			`users`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-			name text NOT NULL UNIQUE,
+			name text NOT NULL UNIQUE COLLATE NOCASE,
 			email text NOT NULL UNIQUE,
 			password text NOT NULL`),
 		createTable(
@@ -80,11 +81,12 @@ func Create(dbPath string) (db *sql.DB, err error) {
 
 func createTable(table, fields string) string {
 	dropQuery := "DROP TABLE IF EXISTS " + table + ";"
-	if !drop {
+	if !*drop {
 		dropQuery = ""
+	} else {
 	}
 	str := fmt.Sprintln(dropQuery, "CREATE TABLE IF NOT EXISTS", table, "(", fields, ");")
 	return str
 }
 
-const drop = false
+var drop = flag.Bool("drop", false, "drop the database before starting the server")

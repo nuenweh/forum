@@ -14,14 +14,14 @@ import (
 )
 
 func Start(address string) error {
+	seed := flag.Bool("seed", false, "use for seeding the database")
+	flag.Parse()
+
 	database, err := db.Create(DB_PATH)
 	if err != nil {
 		return err
 	}
 	defer database.Close()
-
-	seed := flag.Bool("seed", false, "use for seeding the database")
-	flag.Parse()
 
 	mux := forum.New(database)
 	srv := http.Server{

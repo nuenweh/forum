@@ -66,13 +66,27 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler(w, "Bad request", http.StatusBadRequest)
 		return
 	}
-	reactions, err := models.FetchAll[models.Reaction](m.DB.DB, "where post_id = "+postID)
+	likes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = "+postID+" AND is_dislike = 0")
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error indexing reactions:", err)
 		return
 	}
-	err = json.NewEncoder(w).Encode(len(reactions))
+
+	dislikes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = "+postID+" AND is_dislike = 1")
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error indexing reactions:", err)
+		return
+	}
+
+	reactions := struct {
+		Likes    int `json:"likes"`
+		Dislikes int `json:"dislikes"`
+	}{
+		len(likes), len(dislikes),
+	}
+	err = json.NewEncoder(w).Encode(reactions)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error indexing reactions:", err)
