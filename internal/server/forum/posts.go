@@ -20,11 +20,52 @@ func (m *Forum) PostEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
-	posts, err := models.FetchAll[*models.Post](m.DB, "ORDER BY id DESC")
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println(err)
-		return
+	tagName := r.URL.Query().Get("tag")
+	var posts []*models.Post
+	var err error
+	if tagName == "" {
+		posts, err = models.FetchAll[*models.Post](m.DB, "ORDER BY id DESC")
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			log.Println(err)
+			return
+		}
+	} else {
+		var tag models.Tag
+		err = m.DB.Fetch(&tag, "name = \""+tagName+"\"")
+		if errors.Is(err, sql.ErrNoRows) {
+			ErrorHandler(w, "Tag not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
+			return
+		}
+		postRelations, err := models.FetchAll[*models.PostTagRelation](m.DB, "where tag_id = "+strconv.FormatUint(uint64(tag.ID), 10))
+		if errors.Is(err, sql.ErrNoRows) {
+			ErrorHandler(w, "Tag not found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
+			return
+		}
+		if len(postRelations) == 0 {
+			ErrorHandler(w, "Tag exists but no posts for it yet", http.StatusNotFound)
+			return
+		}
+		for _, pr := range postRelations {
+			var post models.Post
+			err = m.DB.Fetch(&post, "id = "+strconv.FormatUint(uint64(pr.PostID), 10))
+			if err != nil {
+				ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+				log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
+				return
+			}
+			posts = append(posts, &post)
+		}
 	}
 
 	postsWithUsers := make([]struct {

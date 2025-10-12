@@ -21,8 +21,8 @@ async function apiRest(link, obj = null, method = "POST") {
 
 /* POSTS */
 
-async function getAllPosts() {
-    return apiGet("posts");
+async function getAllPosts(type = "") {
+    return apiGet(`posts?tag=${type}`);
 }
 
 async function getPost(id) {

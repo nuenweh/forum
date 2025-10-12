@@ -26,3 +26,13 @@ func (s *Sessions) GetSession(token string) (Session, bool) {
 func (s *Sessions) GetUserToken(id int) (string, bool) {
 	return s.userTokens.Read(id)
 }
+
+func (s *Sessions) RemoveSession(token string) bool {
+	sesh, ok := s.GetSession(token)
+	if !ok {
+		return false
+	}
+	s.tokenSessions.Delete(token)
+	s.userTokens.Delete(int(sesh.UserID))
+	return true
+}

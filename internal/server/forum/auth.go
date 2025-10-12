@@ -198,3 +198,36 @@ func validateCredentials(creds models.User) []string {
 
 	return errs
 }
+
+func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("sessionid")
+	if err == http.ErrNoCookie || cookie == nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"status":"no session"}`))
+		return
+	}
+
+	sesh, _ := m.sessions.GetSession(cookie.Value)
+
+	if cookie.Value != "" {
+		m.sessions.RemoveSession(cookie.Value)
+	} else {
+		m.sessions.Save(cookie.Value, Session{UserID: 0, Expires: time.Now().Add(-time.Hour)})
+	}
+
+	// Expire the cookie on the client
+	http.SetCookie(w, &http.Cookie{
+		Name:     "sessionid",
+		Value:    "",
+		Path:     "/",
+		Expires:  time.Unix(0, 0),
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"status":"logged out"}`))
+	fmt.Println("Successful logout for", sesh.UserID)
+}

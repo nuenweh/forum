@@ -24,9 +24,10 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			`posts`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			title text NOT NULL,
+			body text,
+			parent_id INTEGER,
 			posted_by INTEGER NOT NULL,
 			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-			body text,
 			FOREIGN KEY (posted_by) REFERENCES users(id)`),
 		createTable(
 			`post_reactions`,
@@ -47,14 +48,6 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			PRIMARY KEY (post_id, tag_id),
 			FOREIGN KEY (post_id) REFERENCES posts(id),
 			FOREIGN KEY (tag_id) REFERENCES tags(id)`),
-		createTable(
-			`post_comments`,
-			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-			body TEXT NOT NULL,
-			post_id INTEGER NOT NULL,
-			posted_by INTEGER NOT NULL,
-			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`,
-		),
 		createTable(
 			`comment_reactions`,
 			`user_id INTEGER NOT NULL,

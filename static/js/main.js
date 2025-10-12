@@ -2,6 +2,16 @@ import { getAllPosts, getPostComments, getPostReactions } from "./api.js";
 
 const postContainerID = "post-container";
 
+async function logout() {
+    const options = {
+        method: "DELETE",
+    };
+
+    const response = await fetch(`/login`, options);
+    if (!response.ok) throw new Error(`logout failed: ${response.status}`);
+    window.location.href = "/";
+}
+
 async function renderPosts() {
     const container = document.getElementById(postContainerID);
     container.innerHTML = ""; // clear existing content
