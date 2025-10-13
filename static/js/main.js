@@ -1,4 +1,9 @@
-import { getAllPosts, getPostComments, getPostReactions } from "./api.js";
+import {
+    getAllPosts,
+    getPostComments,
+    getPostReactions,
+    getTags,
+} from "./api.js";
 
 const postContainerID = "post-container";
 
@@ -12,7 +17,43 @@ async function logout() {
     window.location.href = "/";
 }
 
-async function renderPosts(tag) {
+async function renderTags() {
+    const tags = await getTags(); // example result: [{"id":1,"name":"tech"}, {"id":2, "name":"cycling"}]
+    const tagContainer = document.getElementById("category-select"); // this is a div
+    tagContainer.innerHTML = ""; // Clear previous tags
+
+    // Add "All" option
+    const allOption = document.createElement("input");
+    allOption.id = "tag-all";
+    allOption.type = "radio";
+    allOption.value = "";
+    tagContainer.appendChild(allOption);
+
+    const allLabel = document.createElement("label");
+    allLabel.htmlFor = "tag-all";
+    allLabel.textContent = "All";
+    tagContainer.appendChild(allLabel);
+
+    tags.forEach((tag) => {
+        const option = document.createElement("input");
+        const tagID = "tag-" + tag.name.trim();
+        option.type = "radio";
+        option.id = tagID;
+        option.value = tag.name;
+        option.textContent = tag.name;
+        tagContainer.appendChild(option);
+
+        const label = document.createElement("label");
+        label.htmlFor = tagID;
+        label.textContent = tag.name;
+        tagContainer.appendChild(label);
+    });
+
+    // Optional: re-render posts when tag changes
+    tagContainer.onchange = (e) => renderPosts(e.target.value);
+}
+
+async function renderPosts(tag = "") {
     const container = document.getElementById(postContainerID);
     container.innerHTML = ""; // clear existing content
 
@@ -90,5 +131,5 @@ async function getPostsJson(tag = "") {
     return posts;
 }
 
-getPostsJson().then(console.log);
+renderTags();
 renderPosts();

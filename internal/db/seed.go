@@ -6,6 +6,30 @@ import (
 	"forum/internal/pwdhash"
 )
 
+func Seed(db *models.DB) error {
+	for i, model := range data {
+		_, err := db.Create(model)
+		if err != nil {
+			return fmt.Errorf("error creating model %d: %w", i, err)
+		}
+	}
+	return nil
+}
+
+func createUser(name, email, password string) *models.User {
+	password, _ = pwdhash.HashPassword(password)
+	user := models.User{
+		Name:     name,
+		Email:    email,
+		Password: password,
+	}
+	return &user
+}
+
+func uintPtr(i uint) *uint {
+	return &i
+}
+
 var data = []models.Model{
 	createUser("maddie", "admin@example.com", "rizzlergyatt"),
 	&models.Post{
@@ -45,28 +69,4 @@ I've spent the past couple of weeks working on a set of tools to better extract 
 	},
 	&models.Tag{Name: "tech"},
 	&models.PostTagRelation{PostID: 1, TagID: 1},
-}
-
-func Seed(db *models.DB) error {
-	for i, model := range data {
-		_, err := db.Create(model)
-		if err != nil {
-			return fmt.Errorf("error creating model %d: %w", i, err)
-		}
-	}
-	return nil
-}
-
-func createUser(name, email, password string) *models.User {
-	password, _ = pwdhash.HashPassword(password)
-	user := models.User{
-		Name:     name,
-		Email:    email,
-		Password: password,
-	}
-	return &user
-}
-
-func uintPtr(i uint) *uint {
-	return &i
 }

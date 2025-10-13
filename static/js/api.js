@@ -73,22 +73,24 @@ async function unreact(postID, user_id) {
     return apiRest(`posts/${postID}/reactions`, null, "DELETE");
 }
 
+async function getTags() {
+    return apiGet(`tags`);
+}
+
 /* EXPORTS */
 
 export {
     createComment,
     createPost,
-    deleteComment,
     deletePost,
     dislikePost,
     getAllPosts,
     getPost,
     getPostComments,
     getPostReactions,
+    getTags,
     likePost,
-    patchComment,
     patchPost,
     unreact,
-    updateComment,
     updatePost,
 };
