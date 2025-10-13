@@ -17,7 +17,7 @@ func Start(address string) error {
 	seed := flag.Bool("seed", false, "use for seeding the database")
 	flag.Parse()
 
-	database, err := db.Create(DB_PATH)
+	database, err := db.Create(DB_PATH, *seed)
 	if err != nil {
 		return err
 	}

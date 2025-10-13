@@ -16,10 +16,10 @@ import (
 
 func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
-	comments, err := models.FetchAll[*models.PostComment](m.DB, "WHERE post_id = "+postID)
+	comments, err := models.FetchAll[*models.PostComment](m.DB, "WHERE parent_id = "+postID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println(err)
+		log.Println("Error fetching comments from database:", err)
 		return
 	}
 
@@ -56,7 +56,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	err = json.NewEncoder(w).Encode(commentsWithUsers)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println(err)
+		log.Println("Error encoding comments:", err)
 		return
 	}
 }
@@ -89,7 +89,7 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	comment.PostedBy = userID
-	comment.PostID = uint(postID)
+	comment.ParentID = uint(postID)
 	comment.ID, err = m.DB.Create(&comment)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)

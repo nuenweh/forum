@@ -24,7 +24,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 	var posts []*models.Post
 	var err error
 	if tagName == "" {
-		posts, err = models.FetchAll[*models.Post](m.DB, "ORDER BY id DESC")
+		posts, err = models.FetchAll[*models.Post](m.DB, "WHERE parent_id IS NULL ORDER BY id DESC")
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 			log.Println(err)

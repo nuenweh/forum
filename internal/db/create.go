@@ -2,17 +2,18 @@ package db
 
 import (
 	"database/sql"
-	"flag"
 	"fmt"
 
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func Create(dbPath string) (db *sql.DB, err error) {
+func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 	db, err = sql.Open("sqlite3", dbPath)
 	if err != nil {
 		return
 	}
+
+	createTable := tableQueryBuilder(drop)
 	tables := []string{
 		createTable(
 			`users`,
@@ -48,14 +49,6 @@ func Create(dbPath string) (db *sql.DB, err error) {
 			PRIMARY KEY (post_id, tag_id),
 			FOREIGN KEY (post_id) REFERENCES posts(id),
 			FOREIGN KEY (tag_id) REFERENCES tags(id)`),
-		createTable(
-			`comment_reactions`,
-			`user_id INTEGER NOT NULL,
-			comment_id INTEGER NOT NULL,
-			is_dislike BOOLEAN NOT NULL,
-			PRIMARY KEY (user_id, comment_id),
-			FOREIGN KEY (user_id) REFERENCES users(id),
-			FOREIGN KEY (comment_id) REFERENCES post_comments(id)`),
 	}
 	for i, query := range tables {
 		_, err = db.Exec(query)
@@ -64,22 +57,16 @@ func Create(dbPath string) (db *sql.DB, err error) {
 		}
 	}
 
-	indexComments := `CREATE INDEX IF NOT EXISTS idx_likes ON post_comments(post_id)`
-	_, err = db.Exec(indexComments)
-	if err != nil {
-		return
-	}
 	return
 }
 
-func createTable(table, fields string) string {
-	dropQuery := "DROP TABLE IF EXISTS " + table + ";"
-	if !*drop {
-		dropQuery = ""
-	} else {
+func tableQueryBuilder(drop bool) func(string, string) string {
+	return func(table, fields string) string {
+		var dropQuery string
+		if drop {
+			dropQuery = fmt.Sprintf("DROP TABLE IF EXISTS %s;", table)
+		}
+		return fmt.Sprintln(dropQuery, "CREATE TABLE IF NOT EXISTS", table, "(", fields, ");")
 	}
-	str := fmt.Sprintln(dropQuery, "CREATE TABLE IF NOT EXISTS", table, "(", fields, ");")
-	return str
-}
 
-var drop = flag.Bool("drop", false, "drop the database before starting the server")
+}

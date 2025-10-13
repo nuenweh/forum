@@ -52,9 +52,10 @@ func (*PostTagRelation) Table() string { return "post_tags" }
 type PostComment struct {
 	ID       uint      `json:"id" db:"id" dbguarded:"true"`
 	Body     string    `json:"body" db:"body"`
-	PostID   uint      `json:"post_id" db:"post_id"`
+	Title    string    `json:"title" db:"title"`
+	ParentID uint      `json:"post_id" db:"parent_id"`
 	PostedBy uint      `json:"posted_by" db:"posted_by"`
 	PostedAt time.Time `json:"posted_at" db:"posted_at" dbguarded:"true"`
 }
 
-func (*PostComment) Table() string { return "post_comments" }
+func (*PostComment) Table() string { return "posts" }
