@@ -12,11 +12,11 @@ async function logout() {
     window.location.href = "/";
 }
 
-async function renderPosts() {
+async function renderPosts(tag) {
     const container = document.getElementById(postContainerID);
     container.innerHTML = ""; // clear existing content
 
-    const posts = await getPostsJson();
+    const posts = await getPostsJson(tag);
 
     posts.forEach((post) => {
         // Post wrapper
@@ -79,9 +79,8 @@ function commentDiv(user, body) {
     return result;
 }
 
-async function getPostsJson() {
-    let posts = await getAllPosts();
-    console.log(posts);
+async function getPostsJson(tag = "") {
+    let posts = await getAllPosts(tag);
     await Promise.all(
         posts.map(async (post) => {
             post.comments = await getPostComments(post.id);

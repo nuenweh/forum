@@ -17,7 +17,7 @@ func Start(address string) error {
 	seed := flag.Bool("seed", false, "use for seeding the database")
 	flag.Parse()
 
-	database, err := db.Create(DB_PATH, *seed)
+	database, err := db.Create(DBPath, *seed)
 	if err != nil {
 		return err
 	}
@@ -46,11 +46,10 @@ func Start(address string) error {
 		}
 	}()
 
-	<-stop // wait for signal
+	<-stop
 
 	log.Println("\nGracefully shutting down.")
 
-	// graceful shutdown
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -58,8 +57,7 @@ func Start(address string) error {
 		log.Printf("server shutdown failed: %v\n", err)
 		return err
 	}
-
 	return nil
 }
 
-const DB_PATH = "./database.db"
+const DBPath = "./database.db"

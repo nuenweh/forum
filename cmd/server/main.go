@@ -5,12 +5,12 @@ import (
 	"log"
 )
 
-const ADDRESS = ":80"
+const address = ":80"
 
 func main() {
 	log.SetFlags(0)
-	log.Println("Starting server at", ADDRESS)
-	err := server.Start(ADDRESS)
+	log.Println("Starting server at", address)
+	err := server.Start(address)
 	if err != nil {
 		log.Fatal(err)
 	}

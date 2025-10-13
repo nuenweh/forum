@@ -76,7 +76,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := randomString(32)
 
-	sesh := Session{UserID: user.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
+	sesh := Session{UserID: user.ID, Expires: time.Now().Add(SessionExpireDuration)}
 
 	fmt.Println("user successfully logged in:", credentials.Name)
 	fmt.Println("session expires at:", sesh.Expires.UTC())
@@ -139,7 +139,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := randomString(32)
-	sesh := Session{UserID: credentials.ID, Expires: time.Now().Add(SESSION_EXPIRE_DURATION)}
+	sesh := Session{UserID: credentials.ID, Expires: time.Now().Add(SessionExpireDuration)}
 	m.sessions.Save(csrfToken, sesh)
 
 	http.SetCookie(w, &http.Cookie{
@@ -171,7 +171,7 @@ type Session struct {
 	Expires time.Time
 }
 
-const SESSION_EXPIRE_DURATION = time.Hour * 24 * 30 * 6
+const SessionExpireDuration = time.Hour * 24 * 30 * 6
 
 var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 
