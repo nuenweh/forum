@@ -21,6 +21,7 @@ type Post struct {
 	ID       uint      `json:"id" db:"id" dbguarded:"true"`
 	Title    string    `json:"title" db:"title"`
 	Body     string    `json:"body" db:"body"`
+	ParentID *uint     `json:"post_id" db:"parent_id"`
 	PostedBy uint      `json:"posted_by" db:"posted_by"`
 	PostedAt time.Time `json:"posted_at" db:"posted_at" dbguarded:"true"`
 }
@@ -53,7 +54,7 @@ type PostComment struct {
 	ID       uint      `json:"id" db:"id" dbguarded:"true"`
 	Body     string    `json:"body" db:"body"`
 	Title    string    `json:"title" db:"title"`
-	ParentID uint      `json:"post_id" db:"parent_id"`
+	ParentID *uint     `json:"post_id" db:"parent_id"`
 	PostedBy uint      `json:"posted_by" db:"posted_by"`
 	PostedAt time.Time `json:"posted_at" db:"posted_at" dbguarded:"true"`
 }

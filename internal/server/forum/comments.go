@@ -69,7 +69,25 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler(w, "Invalid post ID: must be a positive integer", http.StatusBadRequest)
 		return
 	}
-	comment := models.PostComment{}
+
+	var parent models.Post
+	err = m.DB.Fetch(&parent, "id = "+postPath)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "Post does not exist", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Couldn't get parent post in CommentStore:", err)
+		return
+	}
+	if parent.ParentID != nil {
+		ErrorHandler(w, "Comment parent can't be a comment", http.StatusBadRequest)
+		return
+	}
+
+	var comment models.PostComment
 	err = json.NewDecoder(r.Body).Decode(&comment)
 
 	if err != nil {
@@ -89,14 +107,20 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	comment.PostedBy = userID
-	comment.ParentID = uint(postID)
+	parentID := uint(postID)
+	comment.ParentID = &parentID
 	comment.ID, err = m.DB.Create(&comment)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Printf("Error creating comment: %v", err)
 		return
 	}
-	json.NewEncoder(w).Encode(comment.ID)
+	err = json.NewEncoder(w).Encode(comment.ID)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Printf("Error creating comment: %v", err)
+		return
+	}
 }
 
 func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {
