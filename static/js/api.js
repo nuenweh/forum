@@ -55,18 +55,6 @@ async function createComment(postID, body, posted_by) {
     return apiRest(`posts/${postID}/comments`, { body, posted_by });
 }
 
-async function updateComment(id, body) {
-    return apiRest(`comments/${id}`, { body }, "PUT");
-}
-
-async function patchComment(id, data) {
-    return apiRest(`comments/${id}`, data, "PATCH");
-}
-
-async function deleteComment(id) {
-    return apiRest(`comments/${id}`, null, "DELETE");
-}
-
 /* REACTIONS */
 
 async function getPostReactions(postID) {

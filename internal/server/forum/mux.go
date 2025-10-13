@@ -44,9 +44,6 @@ func New(db *sql.DB) *Forum {
 
 		"GET /api/posts/{id}/comments":  m.CommentIndex,
 		"POST /api/posts/{id}/comments": m.CommentStore,
-		"DELETE /api/comments/{id}":     m.CommentDestroy,
-		"PUT /api/comments/{id}":        m.CommentUpdate,
-		"PATCH /api/comments/{id}":      m.CommentUpdate,
 
 		"GET /api/posts/{id}/reactions":    m.ReactionIndex,
 		"POST /api/posts/{id}/reactions":   m.ReactionStore,
