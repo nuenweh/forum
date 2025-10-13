@@ -2,6 +2,7 @@ import {
     getAllPosts,
     getPostComments,
     getPostReactions,
+    getPostTags,
     getTags,
 } from "./api.js";
 
@@ -22,35 +23,43 @@ async function renderTags() {
     const tagContainer = document.getElementById("category-select"); // this is a div
     tagContainer.innerHTML = ""; // Clear previous tags
 
+    const form = document.createElement("form");
+    form.id = "tag-form";
+    tagContainer.appendChild(form);
+
     // Add "All" option
     const allOption = document.createElement("input");
     allOption.id = "tag-all";
+    allOption.name = "tag";
     allOption.type = "radio";
     allOption.value = "";
-    tagContainer.appendChild(allOption);
+    form.appendChild(allOption);
 
     const allLabel = document.createElement("label");
     allLabel.htmlFor = "tag-all";
     allLabel.textContent = "All";
-    tagContainer.appendChild(allLabel);
+    form.appendChild(allLabel);
 
     tags.forEach((tag) => {
         const option = document.createElement("input");
         const tagID = "tag-" + tag.name.trim();
         option.type = "radio";
+        option.name = "tag";
         option.id = tagID;
         option.value = tag.name;
         option.textContent = tag.name;
-        tagContainer.appendChild(option);
+        form.appendChild(option);
 
         const label = document.createElement("label");
         label.htmlFor = tagID;
         label.textContent = tag.name;
-        tagContainer.appendChild(label);
+        form.appendChild(label);
     });
 
-    // Optional: re-render posts when tag changes
-    tagContainer.onchange = (e) => renderPosts(e.target.value);
+    form.onchange = (e) => {
+        e.preventDefault();
+        renderPosts(e.target.value);
+    };
 }
 
 async function renderPosts(tag = "") {
@@ -76,16 +85,35 @@ async function renderPosts(tag = "") {
         const reactionsDiv = reactionDiv(post.reactions || 0, 0); // adjust dislike if needed
         postDiv.appendChild(reactionsDiv);
 
-        // Comments
-        const commentsWrapper = document.createElement("div");
-        commentsWrapper.className = "comments";
+        // Tags
+        const tagsElement = tagsDiv(post.tags || []);
+
+        // Show comments button
+        const commentsButton = document.createElement("button");
+        commentsButton.textContent = `Show Comments (${post.comments.length})`;
+        let commentsVisible = false;
+        const commentsContainer = document.createElement("div");
+        commentsContainer.style.display = "none"; // initially hidden
+
+        commentsButton.onclick = () => {
+            commentsVisible = !commentsVisible;
+            commentsContainer.style.display = commentsVisible
+                ? "block"
+                : "none";
+            commentsButton.textContent = commentsVisible
+                ? `Hide Comments (${post.comments.length})`
+                : `Show Comments (${post.comments.length})`;
+        };
+
+        postDiv.appendChild(tagsElement);
+        postDiv.appendChild(commentsButton);
+        postDiv.appendChild(commentsContainer);
+
+        // Render comments
         post.comments.forEach((comment) => {
-            const commentEl = commentDiv(comment.posted_by, comment.body);
-            commentsWrapper.appendChild(commentEl);
+            const commentElement = commentDiv(comment.posted_by, comment.body);
+            commentsContainer.appendChild(commentElement);
         });
-
-        postDiv.appendChild(commentsWrapper);
-
         container.appendChild(postDiv);
     });
 }
@@ -120,12 +148,24 @@ function commentDiv(user, body) {
     return result;
 }
 
+function tagsDiv(tags) {
+    let container = document.createElement("div");
+    tags.forEach((tag) => {
+        let tagEl = document.createElement("span");
+        tagEl.className = "tag";
+        tagEl.textContent = tag.name;
+        container.appendChild(tagEl);
+    });
+    return container;
+}
+
 async function getPostsJson(tag = "") {
     let posts = await getAllPosts(tag);
     await Promise.all(
         posts.map(async (post) => {
             post.comments = await getPostComments(post.id);
             post.reactions = await getPostReactions(post.id);
+            post.tags = await getPostTags(post.id);
         })
     );
     return posts;

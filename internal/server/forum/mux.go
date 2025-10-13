@@ -49,7 +49,8 @@ func New(db *sql.DB) *Forum {
 		"POST /api/posts/{id}/reactions":   m.ReactionStore,
 		"DELETE /api/posts/{id}/reactions": m.ReactionDestroy,
 
-		"GET /api/tags": m.TagsIndex,
+		"GET /api/tags":            m.TagsIndex,
+		"GET /api/posts/{id}/tags": m.PostTagsIndex,
 	}
 	for pattern, fn := range patternFunctions {
 		m.HandleFunc(pattern, fn)

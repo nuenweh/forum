@@ -77,6 +77,10 @@ async function getTags() {
     return apiGet(`tags`);
 }
 
+async function getPostTags(postID) {
+    return apiGet(`posts/${postID}/tags`);
+}
+
 /* EXPORTS */
 
 export {
@@ -88,6 +92,7 @@ export {
     getPost,
     getPostComments,
     getPostReactions,
+    getPostTags,
     getTags,
     likePost,
     patchPost,
