@@ -7,6 +7,7 @@ import {
 } from "./api.js";
 
 const postContainerID = "post-container";
+const tagContainerID = "category-select";
 
 async function logout() {
     const options = {
@@ -20,7 +21,7 @@ async function logout() {
 
 async function renderTags() {
     const tags = await getTags(); // example result: [{"id":1,"name":"tech"}, {"id":2, "name":"cycling"}]
-    const tagContainer = document.getElementById("category-select"); // this is a div
+    const tagContainer = document.getElementById(tagContainerID);
     tagContainer.innerHTML = ""; // Clear previous tags
 
     const form = document.createElement("form");
@@ -58,22 +59,20 @@ async function renderTags() {
 
     form.onchange = (e) => {
         e.preventDefault();
-        renderPosts(e.target.value);
+        renderAndHandle(() => renderPosts(e.target.value), postContainerID);
     };
 }
 
 async function renderPosts(tag = "") {
     const container = document.getElementById(postContainerID);
-    container.innerHTML = ""; // clear existing content
+    container.innerHTML = "";
 
     const posts = await getPostsJson(tag);
 
     posts.forEach((post) => {
-        // Post wrapper
         const postDiv = document.createElement("div");
         postDiv.className = "post";
 
-        // Post title and body
         const title = document.createElement("h3");
         title.textContent = post.title;
         const body = document.createElement("p");
@@ -81,28 +80,26 @@ async function renderPosts(tag = "") {
 
         postDiv.append(title, body);
 
-        // Reactions
-        const reactionsDiv = reactionDiv(post.reactions || 0, 0); // adjust dislike if needed
+        const reactionsDiv = reactionDiv(post.reactions || 0, 0);
         postDiv.appendChild(reactionsDiv);
 
-        // Tags
         const tagsElement = tagsDiv(post.tags || []);
 
-        // Show comments button
         const commentsButton = document.createElement("button");
         commentsButton.textContent = `Show Comments (${post.comments.length})`;
         let commentsVisible = false;
         const commentsContainer = document.createElement("div");
-        commentsContainer.style.display = "none"; // initially hidden
+        commentsContainer.style.display = "none";
 
         commentsButton.onclick = () => {
             commentsVisible = !commentsVisible;
-            commentsContainer.style.display = commentsVisible
-                ? "block"
-                : "none";
-            commentsButton.textContent = commentsVisible
-                ? `Hide Comments (${post.comments.length})`
-                : `Show Comments (${post.comments.length})`;
+            if (commentsVisible) {
+                commentsContainer.style.display = "block";
+                commentsButton.textContent = `Hide Comments (${post.comments.length})`;
+            } else {
+                commentsContainer.style.display = "none";
+                commentsButton.textContent = `Show Comments (${post.comments.length})`;
+            }
         };
 
         postDiv.appendChild(tagsElement);
@@ -171,5 +168,40 @@ async function getPostsJson(tag = "") {
     return posts;
 }
 
-renderTags();
-renderPosts();
+function setupAuthButton() {
+    const container = document.getElementById("auth-container");
+    const username = localStorage.getItem("username");
+    if (username == null) {
+        const loginLink = document.createElement("a");
+        loginLink.href = "/login";
+        loginLink.textContent = "Login";
+        container.appendChild(loginLink);
+        const signupLink = document.createElement("a");
+        signupLink.href = "/register";
+        signupLink.textContent = "Sign Up";
+        container.appendChild(signupLink);
+    } else {
+        const logoutButton = document.createElement("button");
+        logoutButton.textContent = "Logout";
+        logoutButton.onclick = () => {
+            localStorage.removeItem("username");
+            location.reload();
+        };
+        container.appendChild(logoutButton);
+    }
+}
+
+async function renderAndHandle(renderer, eltID) {
+    try {
+        await renderer();
+    } catch (error) {
+        const container = document.getElementById(eltID);
+        container.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+    }
+}
+
+setupAuthButton();
+
+// Call the async renderAndHandle and ignore the returned promise
+renderAndHandle(renderTags, tagContainerID);
+renderAndHandle(renderPosts, postContainerID);

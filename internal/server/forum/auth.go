@@ -93,9 +93,12 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		Expires:  sesh.Expires,
 	})
-	w.Header().Set("Content-Type", "application/json")
 
-	w.Write([]byte(`{"status":"logged in"}`))
+	json.NewEncoder(w).Encode(map[string]any{
+		"name":   credentials.Name,
+		"email":  credentials.Email,
+		"userID": credentials.ID,
+	})
 }
 
 func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
@@ -152,8 +155,11 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		Expires:  sesh.Expires,
 	})
 
-	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"status":"logged in"}`))
+	json.NewEncoder(w).Encode(map[string]any{
+		"name":   credentials.Name,
+		"email":  credentials.Email,
+		"userID": credentials.ID,
+	})
 }
 
 func randomString(n int) string {

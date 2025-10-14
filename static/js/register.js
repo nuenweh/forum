@@ -22,9 +22,11 @@ document
                 throw new Error(text || `HTTP ${response.status}`);
             }
 
-            messageBox.textContent = "Registration successful!";
-            messageBox.classList.add("success");
-            document.getElementById("registerForm").reset();
+            const data = await response.json();
+            localStorage.setItem("username", data.name);
+            localStorage.setItem("email", data.email);
+            localStorage.setItem("userID", data.userID);
+
             window.location.href = "/";
         } catch (err) {
             messageBox.textContent = `Error: ${err.message}`;
