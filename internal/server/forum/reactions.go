@@ -1,7 +1,9 @@
 package forum
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"forum/internal/models"
 	"log"
 	"net/http"
@@ -80,11 +82,28 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	user, ok := m.IsAuthorized(r)
+	reaction := models.Reaction{}
+	ptr := &reaction.IsDislike
+	if !ok {
+		ptr = nil
+	} else {
+		err := m.DB.Fetch(&reaction, "post_id = "+postID+` AND user_id = `+strconv.Itoa(int(user)))
+		if errors.Is(err, sql.ErrNoRows) {
+			ptr = nil
+		} else if err != nil {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			log.Println("Error fetching user reaction:", err)
+			return
+		}
+	}
+
 	reactions := struct {
-		Likes    int `json:"likes"`
-		Dislikes int `json:"dislikes"`
+		Likes     int   `json:"likes"`
+		Dislikes  int   `json:"dislikes"`
+		UserLiked *bool `json:"user_disliked"`
 	}{
-		len(likes), len(dislikes),
+		len(likes), len(dislikes), ptr,
 	}
 	err = json.NewEncoder(w).Encode(reactions)
 	if err != nil {

@@ -1,9 +1,13 @@
 import {
+    createComment,
+    dislikePost,
     getAllPosts,
     getPostComments,
     getPostReactions,
     getPostTags,
     getTags,
+    likePost,
+    unreact,
 } from "./api.js";
 
 const postContainerID = "post-container";
@@ -80,30 +84,39 @@ async function renderPosts(tag = "") {
 
         postDiv.append(title, body);
 
-        const reactionsDiv = reactionDiv(post.reactions || 0, 0);
+        const reactionsDiv = reactionDiv(post.reactions || 0, post.id);
         postDiv.appendChild(reactionsDiv);
 
         const tagsElement = tagsDiv(post.tags || []);
 
-        const commentsButton = document.createElement("button");
-        commentsButton.textContent = `Show Comments (${post.comments.length})`;
+        const showComments = document.createElement("button");
+        showComments.textContent = `Show Comments (${post.comments.length})`;
         let commentsVisible = false;
         const commentsContainer = document.createElement("div");
         commentsContainer.style.display = "none";
 
-        commentsButton.onclick = () => {
+        if (localStorage.getItem("username")) {
+            const leaveComment = leaveCommentBtn(
+                post.id,
+                commentsContainer,
+                showComments
+            );
+            postDiv.appendChild(leaveComment);
+        }
+
+        showComments.onclick = () => {
             commentsVisible = !commentsVisible;
             if (commentsVisible) {
                 commentsContainer.style.display = "block";
-                commentsButton.textContent = `Hide Comments (${post.comments.length})`;
+                showComments.textContent = `Hide Comments (${post.comments.length})`;
             } else {
                 commentsContainer.style.display = "none";
-                commentsButton.textContent = `Show Comments (${post.comments.length})`;
+                showComments.textContent = `Show Comments (${post.comments.length})`;
             }
         };
 
         postDiv.appendChild(tagsElement);
-        postDiv.appendChild(commentsButton);
+        postDiv.appendChild(showComments);
         postDiv.appendChild(commentsContainer);
 
         // Render comments
@@ -115,20 +128,122 @@ async function renderPosts(tag = "") {
     });
 }
 
-function reactionDiv(reactions) {
+function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
+    const button = document.createElement("button");
+    button.textContent = "Leave a Comment";
+    const commentForm = document.createElement("form");
+    commentForm.innerHTML = `
+        <input type="text" placeholder="Your comment" required>
+        <button type="submit">Submit</button>
+    `;
+    commentForm.onsubmit = (e) => {
+        e.preventDefault();
+        const commentInput = commentForm.querySelector("input");
+        const comment = commentInput.value.trim();
+        if (comment) {
+            createComment(postID, comment, postID)
+                .then(() => {
+                    commentInput.value = "";
+                    button.style.display = "inline";
+                    commentsContainer.appendChild(
+                        commentDiv(localStorage.getItem("username"), comment)
+                    );
+                    commentForm.remove();
+                })
+                .catch((err) => {
+                    alert("Failed to submit comment: " + err.message);
+                });
+            if (commentsContainer.style.display === "none") {
+                showCommentsBtn.click();
+            }
+        }
+    };
+    button.onclick = () => {
+        button.style.display = "none";
+        button.parentNode.insertBefore(commentForm, button.nextSibling);
+    };
+    return button;
+}
+
+function reactionDiv(reactions, postID) {
     let result = document.createElement("div");
 
-    let like = document.createElement("button");
+    let loggedInUser = localStorage.getItem("username") != null;
+
+    let like = document.createElement(loggedInUser ? "button" : "div");
     like.textContent = `👍`;
     let likeSpan = document.createElement("span");
     likeSpan.textContent = reactions.likes;
     like.appendChild(likeSpan);
 
-    let dislike = document.createElement("button");
+    let dislike = document.createElement(loggedInUser ? "button" : "div");
     dislike.textContent = `👎`;
     let dislikeSpan = document.createElement("span");
     dislikeSpan.textContent = reactions.dislikes;
     dislike.appendChild(dislikeSpan);
+
+    if (!loggedInUser) {
+        result.append(like, dislike);
+        return result;
+    }
+
+    let reactionState = null; // null, "like", "dislike"
+    if (reactions.user_disliked != null) {
+        reactionState = reactions.user_disliked ? "dislike" : "like";
+    }
+
+    like.onclick = () => {
+        if (reactionState === "like") {
+            unreact(postID)
+                .then(() => {
+                    reactions.likes--;
+                    likeSpan.textContent = reactions.likes;
+                    reactionState = null;
+                })
+                .catch((err) => {
+                    alert("Failed to unlike post: " + err.message);
+                });
+        } else {
+            likePost(postID)
+                .then(() => {
+                    if (reactionState === "dislike") {
+                        dislikeSpan.textContent = --reactions.dislikes;
+                    }
+                    reactions.likes++;
+                    likeSpan.textContent = reactions.likes;
+                    reactionState = "like";
+                })
+                .catch((err) => {
+                    alert("Failed to like post: " + err.message);
+                });
+        }
+    };
+
+    dislike.onclick = () => {
+        if (reactionState === "dislike") {
+            unreact(postID)
+                .then(() => {
+                    reactions.dislikes--;
+                    dislikeSpan.textContent = reactions.dislikes;
+                    reactionState = null;
+                })
+                .catch((err) => {
+                    alert("Failed to remove dislike: " + err.message);
+                });
+        } else {
+            dislikePost(postID)
+                .then(() => {
+                    if (reactionState === "like") {
+                        likeSpan.textContent = --reactions.likes;
+                    }
+                    dislikeSpan.textContent = ++reactions.dislikes;
+                    reactionState = "dislike";
+                })
+                .catch((err) => {
+                    alert("Failed to dislike post: " + err.message);
+                });
+        }
+    };
 
     result.append(like, dislike);
     return result;
@@ -181,11 +296,16 @@ function setupAuthButton() {
         signupLink.textContent = "Sign Up";
         container.appendChild(signupLink);
     } else {
+        const usernameSpan = document.createElement("span");
+        usernameSpan.textContent = `Hello, ${username}`;
+        container.appendChild(usernameSpan);
         const logoutButton = document.createElement("button");
         logoutButton.textContent = "Logout";
         logoutButton.onclick = () => {
             localStorage.removeItem("username");
-            location.reload();
+            logout().then(() => {
+                location.reload();
+            });
         };
         container.appendChild(logoutButton);
     }
@@ -202,6 +322,5 @@ async function renderAndHandle(renderer, eltID) {
 
 setupAuthButton();
 
-// Call the async renderAndHandle and ignore the returned promise
 renderAndHandle(renderTags, tagContainerID);
 renderAndHandle(renderPosts, postContainerID);

@@ -49,6 +49,13 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 			PRIMARY KEY (post_id, tag_id),
 			FOREIGN KEY (post_id) REFERENCES posts(id),
 			FOREIGN KEY (tag_id) REFERENCES tags(id)`),
+		createTable(
+			`sessions`,
+			`user_id INTEGER NOT NULL,
+			token TEXT NOT NULL UNIQUE,
+			expires_at DATETIME NOT NULL,
+			PRIMARY KEY (user_id, token),
+			FOREIGN KEY (user_id) REFERENCES users(id)`),
 	}
 	for i, query := range tables {
 		_, err = db.Exec(query)

@@ -66,6 +66,7 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	postID, err := strconv.ParseUint(postPath, 0, 0)
 
 	if err != nil {
+		fmt.Println("Error parsing post ID:", err)
 		ErrorHandler(w, "Invalid post ID: must be a positive integer", http.StatusBadRequest)
 		return
 	}

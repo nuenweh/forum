@@ -16,7 +16,7 @@ async function apiRest(link, obj = null, method = "POST") {
     const response = await fetch(`${apiLink}/${link}`, options);
     if (!response.ok)
         throw new Error(`${method} ${link} failed: ${response.status}`);
-    return response.json();
+    return response.text();
 }
 
 /* POSTS */
@@ -51,8 +51,8 @@ async function getPostComments(postID) {
     return apiGet(`posts/${postID}/comments`);
 }
 
-async function createComment(postID, body, posted_by) {
-    return apiRest(`posts/${postID}/comments`, { body, posted_by });
+async function createComment(postID, body, parentID) {
+    return apiRest(`posts/${postID}/comments`, { body, parent_id: parentID });
 }
 
 /* REACTIONS */
