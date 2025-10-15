@@ -1,7 +1,10 @@
 package forum
 
 import (
+	"database/sql"
+	"errors"
 	"forum/internal/models"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -13,8 +16,16 @@ func (m *Forum) IsAuthorized(r *http.Request) (user uint, ok bool) {
 		return
 	}
 
-	sesh, ok := m.sessions.GetSession(cookie.Value)
-	return sesh.UserID, ok && time.Now().Before(sesh.Expires)
+	sesh := models.Session{}
+	err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return
+	}
+	if err != nil {
+		log.Println("Error fetching session from DB:", err)
+		return
+	}
+	return sesh.UserID, time.Now().Before(sesh.ExpiresAt)
 }
 
 func (m *Forum) IsPostOwner(r *http.Request, id string) bool {

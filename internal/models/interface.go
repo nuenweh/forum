@@ -52,10 +52,10 @@ func (db *DB) Create(src Model) (id uint, err error) {
 	return
 }
 
-func (db *DB) Delete(src Model, where string) error {
+func (db *DB) Delete(src Model, where string, args ...any) error {
 	table := src.Table()
 	query := fmt.Sprintln("DELETE FROM", table, "WHERE", where)
-	_, err := db.Exec(query)
+	_, err := db.Exec(query, args...)
 	return err
 }
 

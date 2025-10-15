@@ -54,7 +54,7 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 			`user_id INTEGER NOT NULL,
 			token TEXT NOT NULL UNIQUE,
 			expires_at DATETIME NOT NULL,
-			PRIMARY KEY (user_id, token),
+			PRIMARY KEY (user_id),
 			FOREIGN KEY (user_id) REFERENCES users(id)`),
 	}
 	for i, query := range tables {

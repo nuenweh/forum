@@ -11,16 +11,13 @@ import (
 
 type Forum struct {
 	*http.ServeMux
-	DB       *models.DB
-	sessions *Sessions
+	DB *models.DB
 }
 
 func New(db *sql.DB) *Forum {
-	sessions := newSessions()
 	m := &Forum{
 		ServeMux: http.NewServeMux(),
 		DB:       &models.DB{DB: db},
-		sessions: sessions,
 	}
 
 	patternFunctions := map[string]http.HandlerFunc{

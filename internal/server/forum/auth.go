@@ -76,13 +76,20 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 
 	csrfToken := randomString(32)
 
-	sesh := Session{UserID: user.ID, Expires: time.Now().Add(SessionExpireDuration)}
+	sesh := models.Session{UserID: user.ID, Token: csrfToken, ExpiresAt: time.Now().Add(SessionExpireDuration)}
 
 	fmt.Println("user successfully logged in:", credentials.Name)
-	fmt.Println("session expires at:", sesh.Expires.UTC())
+	fmt.Println("session expires at:", sesh.ExpiresAt.UTC())
 	fmt.Println()
 
-	m.sessions.Save(csrfToken, sesh)
+	_, err = m.DB.Create(&sesh)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error saving session:", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sessionid",
@@ -91,7 +98,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 		Path:     "/",
-		Expires:  sesh.Expires,
+		Expires:  sesh.ExpiresAt,
 	})
 
 	json.NewEncoder(w).Encode(map[string]any{
@@ -142,8 +149,23 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	csrfToken := randomString(32)
-	sesh := Session{UserID: credentials.ID, Expires: time.Now().Add(SessionExpireDuration)}
-	m.sessions.Save(csrfToken, sesh)
+	sesh := models.Session{
+		UserID:    credentials.ID,
+		Token:     csrfToken,
+		ExpiresAt: time.Now().Add(SessionExpireDuration),
+	}
+	_, err = m.DB.Create(&sesh)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error saving session:", err)
+		return
+	}
+
+	fmt.Println("user successfully registered:", credentials.Name)
+	fmt.Println("session expires at:", sesh.ExpiresAt.UTC())
+	fmt.Println()
+
+	w.Header().Set("Content-Type", "application/json")
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sessionid",
@@ -152,7 +174,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 		Path:     "/",
-		Expires:  sesh.Expires,
+		Expires:  sesh.ExpiresAt,
 	})
 
 	json.NewEncoder(w).Encode(map[string]any{
@@ -170,11 +192,6 @@ func randomString(n int) string {
 
 func ErrorHandler(w http.ResponseWriter, msg string, code int) {
 	http.Error(w, msg, code)
-}
-
-type Session struct {
-	UserID  uint
-	Expires time.Time
 }
 
 const SessionExpireDuration = time.Hour * 24 * 30 * 6
@@ -212,13 +229,26 @@ func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"status":"no session"}`))
 		return
 	}
+	sesh := models.Session{}
+	err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
 
-	sesh, _ := m.sessions.GetSession(cookie.Value)
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "you are not logged in", http.StatusUnauthorized)
+		return
+	}
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error fetching session from DB:", err)
+		return
+	}
 
 	if cookie.Value != "" {
-		m.sessions.RemoveSession(cookie.Value)
-	} else {
-		m.sessions.Save(cookie.Value, Session{UserID: 0, Expires: time.Now().Add(-time.Hour)})
+		err = m.DB.Delete(&sesh, "token = ?", cookie.Value)
+		if err != nil {
+			log.Println("Error deleting session from DB:", err)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// Expire the cookie on the client
