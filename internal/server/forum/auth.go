@@ -104,7 +104,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		Expires:  sesh.ExpiresAt,
 	})
 
-	userNoPassword := UserNoPassword{
+	userNoPassword := userWithoutPassword{
 		Name:   credentials.Name,
 		Email:  credentials.Email,
 		UserID: credentials.ID,
@@ -178,7 +178,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		Expires:  sesh.ExpiresAt,
 	})
 
-	userNoPassword := UserNoPassword{
+	userNoPassword := userWithoutPassword{
 		Name:   credentials.Name,
 		Email:  credentials.Email,
 		UserID: credentials.ID,
@@ -305,7 +305,7 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`{"status":"logged in"}`))
 }
 
-type UserNoPassword struct {
+type userWithoutPassword struct {
 	Name   string `json:"name"`
 	Email  string `json:"email"`
 	UserID uint   `json:"user_id"`

@@ -96,11 +96,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	reactions := struct {
-		Likes     int   `json:"likes"`
-		Dislikes  int   `json:"dislikes"`
-		UserLiked *bool `json:"user_disliked"`
-	}{
+	reactions := reactionResponse{
 		len(likes), len(dislikes), dislikePtr,
 	}
 	err = json.NewEncoder(w).Encode(reactions)
@@ -108,4 +104,10 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
+}
+
+type reactionResponse struct {
+	Likes        int   `json:"likes"`
+	Dislikes     int   `json:"dislikes"`
+	UserDisliked *bool `json:"user_disliked"`
 }
