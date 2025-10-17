@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"forum/internal/models"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,8 +25,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 	if tagName == "" {
 		posts, err = models.FetchAll[*models.Post](m.DB, "WHERE parent_id IS NULL ORDER BY id DESC")
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-			log.Println(err)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 	} else {
@@ -38,8 +36,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-			log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		postRelations, err := models.FetchAll[*models.PostTagRelation](m.DB, "where tag_id = ?", tag.ID)
@@ -48,8 +45,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-			log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		if len(postRelations) == 0 {
@@ -60,8 +56,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 			var post models.Post
 			err = m.DB.Fetch(&post, "id = ?", pr.PostID)
 			if err != nil {
-				ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-				log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
+				ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 				return
 			}
 			posts = append(posts, &post)
@@ -80,7 +75,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 		var user models.User
 		err = m.DB.Fetch(&user, "id = ?", post.PostedBy)
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			fmt.Print("Error while fetching username for post ", post.ID, ": ", err)
 			return
 		}
@@ -103,8 +98,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	err = json.NewEncoder(w).Encode(postsWithUsers)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println(err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -133,16 +127,14 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error showing post ID=%s:%v\n", postID, err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	err = json.NewEncoder(w).Encode(post)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error showing post ID=%s:%v\n", postID, err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -174,8 +166,7 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 
 	post.ID, err = m.DB.Create(&post)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error creating post: %v", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 	json.NewEncoder(w).Encode(post.ID)
@@ -207,15 +198,13 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error destroying post:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = m.DB.Delete(&post, "id = ?", postID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error destroying post:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -256,8 +245,7 @@ func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.UpdateOrCreate(&post, "id = ?", postID)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error updating", postID, err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }

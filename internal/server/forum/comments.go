@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"forum/internal/models"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,8 +17,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	comments, err := models.FetchAll[*models.PostComment](m.DB, "WHERE parent_id = ?", postID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error fetching comments from database:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -34,7 +32,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 		var user models.User
 		err = m.DB.Fetch(&user, "id = ?", comment.PostedBy)
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			fmt.Print("Error while fetching username for post ", comment.ID, ": ", err)
 			return
 		}
@@ -55,8 +53,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	err = json.NewEncoder(w).Encode(commentsWithUsers)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error encoding comments:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -79,8 +76,7 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Couldn't get parent post in CommentStore:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 	if parent.ParentID != nil {
@@ -112,14 +108,12 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	comment.ParentID = &parentID
 	comment.ID, err = m.DB.Create(&comment)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error creating comment: %v", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 	err = json.NewEncoder(w).Encode(comment.ID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf("Error creating comment: %v", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -140,15 +134,13 @@ func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Can't destroy comment:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = m.DB.Delete(&comment, "id = ?", commentID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Can't destroy comment:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -189,8 +181,7 @@ func (m *Forum) CommentUpdate(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.UpdateOrCreate(&comment, "id = ?", commentPath)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error updating comment", commentPath+"/"+commentPath, err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 	}
 }
 

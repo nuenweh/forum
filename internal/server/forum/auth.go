@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -32,8 +33,7 @@ func (m *Forum) ShowLoginForm(w http.ResponseWriter, r *http.Request) {
 
 	data, err := os.Open("html/login.html")
 	if err != nil {
-		log.Println("Error serving home page:", err)
-		ErrorHandler(w, "Internal Server Error", http.StatusInternalServerError)
+		ErrorHandler(w, "Internal Server Error: can't open login form file", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -69,8 +69,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error logging user in:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err, err)
 		return
 	}
 
@@ -85,8 +84,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 
 	err = m.DB.UpdateOrCreate(&sesh, "user_id = ?", user.ID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error saving session (UpdateOrCreate):", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err, err)
 		return
 	}
 
@@ -128,8 +126,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 
 	hashed, err := pwdhash.HashPassword(credentials.Password)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error hashing password:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err, err)
 		return
 	}
 
@@ -141,15 +138,13 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf(`Error registering user "%s", "%s": %v\n`, credentials.Email, credentials.Name, err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = m.DB.Fetch(&credentials, `name = ?`, credentials.Name)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Printf(`Error fetching user "%s", "%s" after creating: %v\n`, credentials.Email, credentials.Name, err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -161,8 +156,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err = m.DB.Create(&sesh)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error saving session:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -195,8 +189,16 @@ func randomString(n int) string {
 	return hex.EncodeToString(b)
 }
 
-func ErrorHandler(w http.ResponseWriter, msg string, code int) {
+func ErrorHandler(w http.ResponseWriter, msg string, code int, errs ...error) {
 	http.Error(w, msg, code)
+	if code >= 500 {
+		_, file, line, ok := runtime.Caller(1)
+		if ok {
+			log.Printf("[INTERNAL] %s:%d | %s | %v\n", file, line, msg, errors.Join(errs...))
+		} else {
+			log.Printf("[INTERNAL] unknown location | %s | %v\n", msg, errors.Join(errs...))
+		}
+	}
 }
 
 const SessionExpireDuration = time.Hour * 24 * 30 * 6
@@ -243,8 +245,7 @@ func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error fetching session from DB:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -256,8 +257,7 @@ func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Println("Error deleting session from DB:", err)
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -293,8 +293,7 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error fetching session from DB:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 

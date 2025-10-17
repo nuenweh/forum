@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"forum/internal/models"
-	"log"
 	"net/http"
 	"strconv"
 )
@@ -35,8 +34,7 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.UpdateOrCreate(&reaction, "post_id = ?", post)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error reacting:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 	json.NewEncoder(w).Encode(nil)
@@ -58,8 +56,7 @@ func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error unreacting:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -73,16 +70,14 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	likes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = ? AND is_dislike = ?", postID, false)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error indexing reactions:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	dislikes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = ? AND is_dislike = ?", postID, true)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error indexing reactions:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -92,12 +87,11 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		ptr = nil
 	} else {
-		err := m.DB.Fetch(&reaction, "post_id = ? AND user_id = ?", postID, user)
+		err := m.DB.Fetch(&reaction, "post_id = ? AND user_id = ?" /* postID,*/, user)
 		if errors.Is(err, sql.ErrNoRows) {
 			ptr = nil
 		} else if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-			log.Println("Error fetching user reaction:", err)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 	}
@@ -111,8 +105,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	err = json.NewEncoder(w).Encode(reactions)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error indexing reactions:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }

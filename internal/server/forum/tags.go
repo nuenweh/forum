@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"forum/internal/models"
-	"log"
 	"net/http"
 	"strconv"
 )
@@ -13,13 +12,13 @@ import (
 func (f *Forum) TagsIndex(w http.ResponseWriter, r *http.Request) {
 	tags, err := models.FetchAll[*models.Tag](f.DB, "")
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = json.NewEncoder(w).Encode(tags)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -45,15 +44,13 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error fetching post:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	tagIDs, err := models.FetchAll[*models.PostTagRelation](f.DB, "where post_id = ?", postID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error fetching post tags:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -62,8 +59,7 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 		tag := models.Tag{}
 		err = f.DB.Fetch(&tag, "id = "+strconv.Itoa(int(tagID.TagID)))
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-			log.Println("Error fetching tag for post:", err)
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		tags = append(tags, &tag)
@@ -71,7 +67,7 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(tags)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
