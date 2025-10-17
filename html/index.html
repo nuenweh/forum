@@ -11,6 +11,23 @@
                 <h1>Forum</h1>
                 <div class="controls">
                     <div class="tab-selector" id="category-select"></div>
+                    <div
+                        id="warning-container"
+                        role="alert"
+                        aria-live="assertive"
+                        style="
+                            display: none;
+                            padding: 0.5em;
+                            margin-bottom: 0.5em;
+                            background: #fff3cd;
+                            color: #856404;
+                            border: 1px solid #ffeeba;
+                            border-radius: 4px;
+                        "
+                    >
+                        <strong>Warning:</strong>
+                        <span id="warning-message"></span>
+                    </div>
                     <div class="actions">
                         <button type="button" id="show-create-post">
                             New Post

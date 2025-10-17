@@ -6,6 +6,7 @@ import {
     getPostComments,
     getPostReactions,
     getPostTags,
+    getSession,
     getTags,
     likePost,
     unreact,
@@ -21,6 +22,9 @@ async function logout() {
 
     const response = await fetch(`/login`, options);
     if (!response.ok) throw new Error(`logout failed: ${response.status}`);
+    localStorage.removeItem("username");
+    localStorage.removeItem("email");
+    localStorage.removeItem("userID");
     window.location.href = "/";
 }
 
@@ -180,7 +184,7 @@ function setupCreatePostUI() {
                 .querySelector('textarea[name="body"]')
                 .value.trim();
             if (!title || !body) {
-                alert("Title and body are required.");
+                showWarning("Title and body are required.");
                 return;
             }
             try {
@@ -192,7 +196,7 @@ function setupCreatePostUI() {
                 const tag = getSelectedTag();
                 renderAndHandle(() => renderPosts(tag), postContainerID);
             } catch (err) {
-                alert("Failed to create post: " + (err.message || err));
+                showWarning("Failed to create post: " + (err.message || err));
             }
         };
     }
@@ -238,7 +242,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
                 showCommentsBtn.click();
             }
         } catch (err) {
-            alert("Failed to submit comment: " + (err.message || err));
+            showWarning("Failed to submit comment: " + (err.message || err));
         }
     };
     button.onclick = () => {
@@ -303,7 +307,7 @@ function reactionDiv(reactions, postID) {
                 reactionState = "like";
             }
         } catch (err) {
-            alert("Failed to update reaction: " + (err.message || err));
+            showWarning("Failed to update reaction: " + (err.message || err));
         }
     };
 
@@ -325,7 +329,7 @@ function reactionDiv(reactions, postID) {
                 reactionState = "dislike";
             }
         } catch (err) {
-            alert("Failed to update reaction: " + (err.message || err));
+            showWarning("Failed to update reaction: " + (err.message || err));
         }
     };
 
@@ -411,10 +415,47 @@ async function renderAndHandle(renderer, eltID) {
 
 // helper: centralized login check
 function isLoggedIn() {
-    return localStorage.getItem("username") != null;
+    let user;
+    getSession()
+        .then((session) => {
+            user = session != null;
+        })
+        .catch(() => {
+            user = false;
+        });
+    return user;
+}
+
+function showWarning(msg) {
+    const container = document.getElementById("warning-container");
+    if (container) {
+        container.textContent = msg;
+        container.style.display = "block";
+    }
 }
 
 // initialize UI pieces
+if (isLoggedIn()) {
+    try {
+        const session = await getSession();
+        if (session != null) {
+            localStorage.setItem("username", session.name);
+            localStorage.setItem("email", session.email);
+            localStorage.setItem("userID", session.user_id);
+        }
+    } catch (err) {
+        console.warn("Failed to check session:", err);
+    }
+    try {
+        logout();
+    } catch (err) {
+        console.warn("Failed to logout invalid session:", err);
+    }
+} else {
+    localStorage.removeItem("username");
+    localStorage.removeItem("email");
+    localStorage.removeItem("userID");
+}
 setupAuthButton();
 setupCreatePostUI();
 updateAuthUI();

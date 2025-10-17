@@ -86,10 +86,6 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Println("user successfully logged in:", credentials.Name)
-	fmt.Println("session expires at:", sesh.ExpiresAt.UTC())
-	fmt.Println()
-
 	w.Header().Set("Content-Type", "application/json")
 
 	http.SetCookie(w, &http.Cookie{
@@ -185,40 +181,6 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(userNoPassword)
 }
 
-func randomString(n int) string {
-	b := make([]byte, n)
-	rand.Read(b)
-	return hex.EncodeToString(b)
-}
-
-const SessionExpireDuration = time.Hour * 24 * 30 * 6
-
-var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
-
-func validateCredentials(creds models.User) []string {
-	var errs []string
-
-	if creds.Email == "" {
-		errs = append(errs, "no email provided")
-	} else if !emailRegex.MatchString(creds.Email) {
-		errs = append(errs, "bad email format")
-	}
-
-	if creds.Name == "" {
-		errs = append(errs, "no username provided")
-	} else if len(creds.Name) > 32 {
-		errs = append(errs, "username must be under 32 characters")
-	}
-
-	if creds.Password == "" {
-		errs = append(errs, "no password provided")
-	} else if len(creds.Password) < 8 {
-		errs = append(errs, "password must be at least 8 characters")
-	}
-
-	return errs
-}
-
 func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("sessionid")
 	if err == http.ErrNoCookie || cookie == nil {
@@ -270,14 +232,15 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("sessionid")
 	if err == http.ErrNoCookie || cookie == nil {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"status":"no session"}`))
+		w.Write([]byte(`null`))
 		return
 	}
 	sesh := models.Session{}
 	err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "You are not logged in", http.StatusUnauthorized)
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`null`))
 		return
 	}
 
@@ -287,7 +250,52 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"status":"logged in"}`))
+	var user models.User
+	err = m.DB.Fetch(&user, "id = ?", sesh.UserID)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		return
+	}
+
+	err = json.NewEncoder(w).Encode(user)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		return
+	}
+}
+
+func randomString(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+const SessionExpireDuration = time.Hour * 24 * 30 * 6
+
+var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
+
+func validateCredentials(creds models.User) []string {
+	var errs []string
+
+	if creds.Email == "" {
+		errs = append(errs, "no email provided")
+	} else if !emailRegex.MatchString(creds.Email) {
+		errs = append(errs, "bad email format")
+	}
+
+	if creds.Name == "" {
+		errs = append(errs, "no username provided")
+	} else if len(creds.Name) > 32 {
+		errs = append(errs, "username must be under 32 characters")
+	}
+
+	if creds.Password == "" {
+		errs = append(errs, "no password provided")
+	} else if len(creds.Password) < 8 {
+		errs = append(errs, "password must be at least 8 characters")
+	}
+
+	return errs
 }
 
 type userWithoutPassword struct {

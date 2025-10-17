@@ -77,7 +77,7 @@ async function getPostTags(postID) {
     return apiGet(`posts/${postID}/tags`);
 }
 
-async function checkSession() {
+async function getSession() {
     return apiGet(`session`);
 }
 
@@ -93,6 +93,7 @@ export {
     getPostComments,
     getPostReactions,
     getPostTags,
+    getSession,
     getTags,
     likePost,
     unreact,
