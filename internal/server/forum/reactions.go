@@ -19,12 +19,12 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	var reaction = models.Reaction{}
 	postID, err := strconv.Atoi(post)
 	if err != nil {
-		ErrorHandler(w, "Bad request: id must be an integer", http.StatusBadRequest)
+		ErrorHandler(w, "id must be an integer", http.StatusBadRequest)
 		return
 	}
 	err = json.NewDecoder(r.Body).Decode(&reaction)
 	if err != nil {
-		ErrorHandler(w, "Bad request: wrong json", http.StatusBadRequest)
+		ErrorHandler(w, "JSON syntax error", http.StatusBadRequest)
 		return
 	}
 

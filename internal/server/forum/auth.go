@@ -239,7 +239,7 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		w.WriteHeader(http.StatusUnauthorized)
+		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`null`))
 		return
 	}

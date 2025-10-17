@@ -162,14 +162,14 @@ function setupCreatePostUI() {
         if (btn.disabled) return;
         const isHidden = getComputedStyle(container).display === "none";
         container.style.display = isHidden ? "" : "none";
-        btn.textContent = isHidden ? "Hide New Post" : "New Post (Inline)";
+        btn.textContent = isHidden ? "Hide New Post" : "New Post";
     };
 
     if (cancel) {
         cancel.onclick = (e) => {
             e.preventDefault();
             container.style.display = "none";
-            btn.textContent = "New Post (Inline)";
+            btn.textContent = "New Post";
             if (form) form.reset();
         };
     }
@@ -191,7 +191,7 @@ function setupCreatePostUI() {
                 await createPost(title, body);
                 form.reset();
                 container.style.display = "none";
-                btn.textContent = "New Post (Inline)";
+                btn.textContent = "New Post";
                 // Re-render posts preserving the selected tag
                 const tag = getSelectedTag();
                 renderAndHandle(() => renderPosts(tag), postContainerID);
@@ -415,8 +415,8 @@ async function renderAndHandle(renderer, eltID) {
 
 // helper: centralized login check
 function isLoggedIn() {
-    localStorage.getItem("username");
-    return localStorage.getItem("username") != null;
+    // return a true/false indicating whether we have a cached username
+    return Boolean(localStorage.getItem("username"));
 }
 
 function showWarning(msg) {
@@ -428,33 +428,64 @@ function showWarning(msg) {
 }
 
 // initialize UI pieces
-if (isLoggedIn()) {
-    try {
-        const session = await getSession();
-        if (session != null) {
-            localStorage.setItem("username", session.name);
-            localStorage.setItem("email", session.email);
-            localStorage.setItem("userID", session.user_id);
-        } else {
-            logout();
+(async function initUI() {
+    // If we think the user is logged in, verify the server session.
+    if (isLoggedIn()) {
+        console.log("Verifying session with server...");
+        try {
+            const session = await getSession();
+            if (session != null) {
+                console.log("Session is valid:", session);
+                localStorage.setItem("username", session.name);
+                localStorage.setItem("email", session.email);
+                localStorage.setItem("userID", session.user_id);
+            } else {
+                // Server says session is gone: clear local state and update UI.
+                console.log("Session is invalid.");
+                localStorage.removeItem("username");
+                localStorage.removeItem("email");
+                localStorage.removeItem("userID");
+                showWarning("Session expired — please log in.");
+            }
+        } catch (err) {
+            // Network/server error while checking session — don't force navigation.
+            console.warn("Failed to check session:", err);
         }
-    } catch (err) {
-        console.warn("Failed to check session:", err);
+    } else {
+        // Not logged in: ensure local state is cleared. Do NOT redirect to "/".
+        localStorage.removeItem("username");
+        localStorage.removeItem("email");
+        localStorage.removeItem("userID");
     }
-} else {
-    localStorage.removeItem("username");
-    localStorage.removeItem("email");
-    localStorage.removeItem("userID");
-    window.location.href = "/";
-}
-setupAuthButton();
-setupCreatePostUI();
-updateAuthUI();
-// update UI on cross-tab auth changes
-window.addEventListener("storage", () => updateAuthUI());
 
-renderAndHandle(renderTags, tagContainerID);
-renderAndHandle(renderPosts, postContainerID);
+    setupAuthButton();
+    setupCreatePostUI();
+    updateAuthUI();
+    // update UI on cross-tab auth changes
+    window.addEventListener("storage", () => updateAuthUI());
+
+    // Poll the server periodically to detect server-side session expiry.
+    // If the session is invalidated on the server, clear local state and update UI.
+    setInterval(async () => {
+        if (!isLoggedIn()) return;
+        try {
+            const session = await getSession();
+            if (session == null) {
+                localStorage.removeItem("username");
+                localStorage.removeItem("email");
+                localStorage.removeItem("userID");
+                setupAuthButton();
+                updateAuthUI();
+                showWarning("Session expired — please log in.");
+            }
+        } catch (err) {
+            console.warn("Session poll failed:", err);
+        }
+    }, 30000); // poll every 30s (adjust as desired)
+
+    renderAndHandle(renderTags, tagContainerID);
+    renderAndHandle(renderPosts, postContainerID);
+})();
 
 function tagsDiv(tags) {
     const container = document.createElement("div");
