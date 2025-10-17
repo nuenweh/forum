@@ -31,7 +31,7 @@ func uintPtr(i uint) *uint {
 }
 
 var data = []models.Model{
-	createUser("maddie", "admin@example.com", "rizzlergyatt"),
+	createUser("default", "admin@example.com", "fdsajkl;"),
 	&models.Post{
 		Title: `Sysco Is Not "Ruining Restaurants"`,
 		Body: `This article is somewhat down so here it is archived: https://archive.is/n08XL

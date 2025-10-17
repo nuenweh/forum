@@ -48,29 +48,34 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	credentials.Name = strings.TrimSpace(credentials.Name)
+	credentials.Email = strings.TrimSpace(credentials.Email)
+
 	if credentials.Name == "" && credentials.Email == "" {
 		ErrorHandler(w, "Bad request: no username provided", http.StatusBadRequest)
 		return
 	}
 
-	if credentials.Name == "" {
-		credentials.Name = credentials.Email
+	name := credentials.Name
+
+	if name == "" {
+		name = credentials.Email
 	}
 
 	var user models.User
-	err := m.DB.Fetch(&user, "name = '"+credentials.Name+"' COLLATE NOCASE OR email = '"+credentials.Name+"' COLLATE NOCASE")
+	err := m.DB.Fetch(&user, "name = ? COLLATE NOCASE OR email = ? COLLATE NOCASE", name, name)
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
 		return
 	}
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println(err)
+		log.Println("Error logging user in:", err)
 		return
 	}
 
 	if pwdhash.CheckPassword(user.Password, credentials.Password) != nil {
-		ErrorHandler(w, "Wrong password", http.StatusUnauthorized)
+		ErrorHandler(w, "Incorrect password", http.StatusUnauthorized)
 		return
 	}
 
@@ -78,16 +83,16 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 
 	sesh := models.Session{UserID: user.ID, Token: csrfToken, ExpiresAt: time.Now().Add(SessionExpireDuration)}
 
+	err = m.DB.UpdateOrCreate(&sesh, "user_id = ?", user.ID)
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error saving session (UpdateOrCreate):", err)
+		return
+	}
+
 	fmt.Println("user successfully logged in:", credentials.Name)
 	fmt.Println("session expires at:", sesh.ExpiresAt.UTC())
 	fmt.Println()
-
-	_, err = m.DB.Create(&sesh)
-	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-		log.Println("Error saving session:", err)
-		return
-	}
 
 	w.Header().Set("Content-Type", "application/json")
 
@@ -141,7 +146,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.DB.Fetch(&credentials, `name = '`+credentials.Name+`'`)
+	err = m.DB.Fetch(&credentials, `name = ?`, credentials.Name)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Printf(`Error fetching user "%s", "%s" after creating: %v\n`, credentials.Email, credentials.Name, err)
@@ -233,25 +238,29 @@ func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "you are not logged in", http.StatusUnauthorized)
+		ErrorHandler(w, "You are not logged in", http.StatusUnauthorized)
 		return
 	}
+
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error fetching session from DB:", err)
 		return
 	}
 
-	if cookie.Value != "" {
-		err = m.DB.Delete(&sesh, "token = ?", cookie.Value)
-		if err != nil {
-			log.Println("Error deleting session from DB:", err)
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
-			return
-		}
+	err = m.DB.Delete(&sesh, "token = ?", cookie.Value)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "Session cookie is empty", http.StatusUnauthorized)
+		return
 	}
 
-	// Expire the cookie on the client
+	if err != nil {
+		log.Println("Error deleting session from DB:", err)
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
 	http.SetCookie(w, &http.Cookie{
 		Name:     "sessionid",
 		Value:    "",
@@ -266,4 +275,29 @@ func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"status":"logged out"}`))
 	fmt.Println("Successful logout for", sesh.UserID)
+}
+
+func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
+	cookie, err := r.Cookie("sessionid")
+	if err == http.ErrNoCookie || cookie == nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"status":"no session"}`))
+		return
+	}
+	sesh := models.Session{}
+	err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "You are not logged in", http.StatusUnauthorized)
+		return
+	}
+
+	if err != nil {
+		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+		log.Println("Error fetching session from DB:", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"status":"logged in"}`))
 }

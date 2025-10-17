@@ -50,7 +50,7 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tagIDs, err := models.FetchAll[*models.PostTagRelation](f.DB, "where post_id = "+postID)
+	tagIDs, err := models.FetchAll[*models.PostTagRelation](f.DB, "where post_id = ?", postID)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error fetching post tags:", err)

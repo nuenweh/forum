@@ -32,7 +32,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		var tag models.Tag
-		err = m.DB.Fetch(&tag, "name = \""+tagName+"\"")
+		err = m.DB.Fetch(&tag, "name = ?", tagName)
 		if errors.Is(err, sql.ErrNoRows) {
 			ErrorHandler(w, "Tag not found", http.StatusNotFound)
 			return
@@ -42,7 +42,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 			log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
 			return
 		}
-		postRelations, err := models.FetchAll[*models.PostTagRelation](m.DB, "where tag_id = "+strconv.FormatUint(uint64(tag.ID), 10))
+		postRelations, err := models.FetchAll[*models.PostTagRelation](m.DB, "where tag_id = ?", tag.ID)
 		if errors.Is(err, sql.ErrNoRows) {
 			ErrorHandler(w, "Tag not found", http.StatusNotFound)
 			return
@@ -58,7 +58,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, pr := range postRelations {
 			var post models.Post
-			err = m.DB.Fetch(&post, "id = "+strconv.FormatUint(uint64(pr.PostID), 10))
+			err = m.DB.Fetch(&post, "id = ?", pr.PostID)
 			if err != nil {
 				ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 				log.Printf("Error when indexing posts for tag %s: %s", tagName, err)
@@ -78,7 +78,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 
 	for _, post := range posts {
 		var user models.User
-		err = m.DB.Fetch(&user, "id = "+strconv.FormatUint(uint64(post.PostedBy), 10))
+		err = m.DB.Fetch(&user, "id = ?", post.PostedBy)
 		if err != nil {
 			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 			fmt.Print("Error while fetching username for post ", post.ID, ": ", err)
@@ -127,7 +127,7 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err = m.DB.Fetch(&post, "id = "+postID)
+	err = m.DB.Fetch(&post, "id = ?", postID)
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
 		return
@@ -161,14 +161,17 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	post.PostedBy = userID
+
 	fmt.Println("Got a post store:", post)
 
-	if errs := validatePost(post); len(errs) != 0 {
-		ErrorHandler(w, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
+	if invalidFields := validatePost(post); len(invalidFields) != 0 {
+		fmt.Println("It's inside of validation")
+		fmt.Println("Validation errors:", strings.Join(invalidFields, ", "))
+		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
 
-	post.PostedBy = userID
 	post.ID, err = m.DB.Create(&post)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
@@ -197,7 +200,7 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err = m.DB.Fetch(&post, "id = "+postID)
+	err = m.DB.Fetch(&post, "id = ?", postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -209,7 +212,7 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.DB.Delete(&post, "id = "+postID)
+	err = m.DB.Delete(&post, "id = ?", postID)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error destroying post:", err)
@@ -240,8 +243,8 @@ func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if errs := validatePost(post); len(errs) != 0 {
-		ErrorHandler(w, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
+	if invalidFields := validatePost(post); len(invalidFields) != 0 {
+		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
 
@@ -250,7 +253,7 @@ func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.DB.UpdateOrCreate(&post, "id = "+postID)
+	err = m.DB.UpdateOrCreate(&post, "id = ?", postID)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)

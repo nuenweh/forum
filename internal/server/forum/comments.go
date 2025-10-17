@@ -16,7 +16,7 @@ import (
 
 func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
-	comments, err := models.FetchAll[*models.PostComment](m.DB, "WHERE parent_id = "+postID)
+	comments, err := models.FetchAll[*models.PostComment](m.DB, "WHERE parent_id = ?", postID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error fetching comments from database:", err)
@@ -32,7 +32,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 
 	for _, comment := range comments {
 		var user models.User
-		err = m.DB.Fetch(&user, "id = "+strconv.FormatUint(uint64(comment.PostedBy), 10))
+		err = m.DB.Fetch(&user, "id = ?", comment.PostedBy)
 		if err != nil {
 			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 			fmt.Print("Error while fetching username for post ", comment.ID, ": ", err)
@@ -72,7 +72,7 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var parent models.Post
-	err = m.DB.Fetch(&parent, "id = "+postPath)
+	err = m.DB.Fetch(&parent, "id = ?", postPath)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Post does not exist", http.StatusNotFound)
@@ -133,7 +133,7 @@ func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	comment := models.PostComment{}
-	err := m.DB.Fetch(&comment, "id = "+commentID)
+	err := m.DB.Fetch(&comment, "id = ?", commentID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -145,7 +145,7 @@ func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.DB.Delete(&comment, "id = "+commentID)
+	err = m.DB.Delete(&comment, "id = ?", commentID)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Can't destroy comment:", err)
@@ -186,7 +186,7 @@ func (m *Forum) CommentUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = m.DB.UpdateOrCreate(&comment, "id = "+commentPath)
+	err = m.DB.UpdateOrCreate(&comment, "id = ?", commentPath)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)

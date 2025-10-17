@@ -6,7 +6,6 @@ import (
 	"forum/internal/models"
 	"log"
 	"net/http"
-	"strconv"
 	"time"
 )
 
@@ -35,7 +34,7 @@ func (m *Forum) IsPostOwner(r *http.Request, id string) bool {
 	}
 
 	var post models.Post
-	err := m.DB.Fetch(&post, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
+	err := m.DB.Fetch(&post, "id = ? AND posted_by = ?", id, userID)
 	return err == nil && post.PostedBy == userID
 }
 
@@ -46,6 +45,6 @@ func (m *Forum) IsCommentOwner(r *http.Request, id string) bool {
 	}
 
 	var comment models.PostComment
-	err := m.DB.Fetch(&comment, "id = "+id+" AND posted_by = "+strconv.FormatUint(uint64(userID), 10))
+	err := m.DB.Fetch(&comment, "id = ? AND posted_by = ?", id, userID)
 	return err == nil && comment.PostedBy == userID
 }

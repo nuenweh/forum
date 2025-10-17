@@ -30,14 +30,11 @@ func New(db *sql.DB) *Forum {
 		"GET /register":  ServeHTML("register.html"),
 		"POST /register": m.Register,
 
-		"GET /posts/create":      m.PostCreate,
-		"GET /posts/edit":        m.PostEdit,
 		"GET /api/posts":         m.PostIndex,
 		"GET /api/posts/{id}":    m.PostShow,
 		"POST /api/posts":        m.PostStore,
 		"DELETE /api/posts/{id}": m.PostDestroy,
 		"PUT /api/posts/{id}":    m.PostUpdate,
-		"PATCH /api/posts/{id}":  m.PostUpdate,
 
 		"GET /api/posts/{id}/comments":  m.CommentIndex,
 		"POST /api/posts/{id}/comments": m.CommentStore,

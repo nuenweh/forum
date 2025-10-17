@@ -1,4 +1,5 @@
 <html lang="en">
+    <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>Forum</title>
@@ -8,10 +9,50 @@
         <header>
             <div class="wrap">
                 <h1>Forum</h1>
-                <div class="tab-selector" id="category-select"></div>
+                <div class="controls">
+                    <div class="tab-selector" id="category-select"></div>
+                    <div class="actions">
+                        <button type="button" id="show-create-post">
+                            New Post
+                        </button>
+                        <button
+                            type="button"
+                            id="toggle-categories"
+                            onclick="(function(btn){const el=document.getElementById('category-select'); const isHidden = getComputedStyle(el).display === 'none'; el.style.display = isHidden ? '' : 'none'; btn.textContent = isHidden ? 'Hide categories' : 'Show categories'; })(this);"
+                        >
+                            Hide categories
+                        </button>
+                    </div>
+                </div>
             </div>
             <div id="auth-container"></div>
         </header>
+
+        <!-- Inline create-post form container (hidden by default) -->
+        <div
+            id="create-post-container"
+            style="display: none; padding: 1em; border-bottom: 1px solid #ccc"
+        >
+            <form id="create-post-form">
+                <div>
+                    <label>
+                        Title
+                        <input type="text" name="title" required />
+                    </label>
+                </div>
+                <div>
+                    <label>
+                        Body
+                        <textarea name="body" rows="6" required></textarea>
+                    </label>
+                </div>
+                <div>
+                    <button type="submit">Submit Post</button>
+                    <button id="create-post-cancel">Cancel</button>
+                </div>
+            </form>
+        </div>
+
         <div id="post-container"></div>
     </body>
 </html>

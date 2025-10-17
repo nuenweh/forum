@@ -1,5 +1,6 @@
 import {
     createComment,
+    createPost,
     dislikePost,
     getAllPosts,
     getPostComments,
@@ -95,14 +96,13 @@ async function renderPosts(tag = "") {
         const commentsContainer = document.createElement("div");
         commentsContainer.style.display = "none";
 
-        if (localStorage.getItem("username")) {
-            const leaveComment = leaveCommentBtn(
-                post.id,
-                commentsContainer,
-                showComments
-            );
-            postDiv.appendChild(leaveComment);
-        }
+        // Always render leave-comment button; leaveCommentBtn itself will disable when needed
+        const leaveComment = leaveCommentBtn(
+            post.id,
+            commentsContainer,
+            showComments
+        );
+        postDiv.appendChild(leaveComment);
 
         showComments.onclick = () => {
             commentsVisible = !commentsVisible;
@@ -128,18 +128,102 @@ async function renderPosts(tag = "") {
     });
 }
 
+// helper to read currently selected tag (used to re-render after creating a post)
+function getSelectedTag() {
+    const form = document.getElementById("tag-form");
+    if (!form) return "";
+    const fd = new FormData(form);
+    return fd.get("tag") || "";
+}
+
+// Setup the inline create-post UI: toggle button, cancel, and submit handling.
+function setupCreatePostUI() {
+    const btn = document.getElementById("show-create-post");
+    const container = document.getElementById("create-post-container");
+    if (!btn || !container) return;
+
+    const form = document.getElementById("create-post-form");
+    const cancel = document.getElementById("create-post-cancel");
+
+    // set initial enabled/disabled state based on login
+    const setCreateBtnState = () => {
+        const loggedIn = localStorage.getItem("username") != null;
+        btn.disabled = !loggedIn;
+        btn.title = loggedIn ? "" : "Log in to create post";
+    };
+    setCreateBtnState();
+
+    btn.onclick = () => {
+        // if disabled, do nothing
+        if (btn.disabled) return;
+        const isHidden = getComputedStyle(container).display === "none";
+        container.style.display = isHidden ? "" : "none";
+        btn.textContent = isHidden ? "Hide New Post" : "New Post (Inline)";
+    };
+
+    if (cancel) {
+        cancel.onclick = (e) => {
+            e.preventDefault();
+            container.style.display = "none";
+            btn.textContent = "New Post (Inline)";
+            if (form) form.reset();
+        };
+    }
+
+    if (form) {
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const title = form
+                .querySelector('input[name="title"]')
+                .value.trim();
+            const body = form
+                .querySelector('textarea[name="body"]')
+                .value.trim();
+            if (!title || !body) {
+                alert("Title and body are required.");
+                return;
+            }
+            try {
+                await createPost(title, body);
+                form.reset();
+                container.style.display = "none";
+                btn.textContent = "New Post (Inline)";
+                // Re-render posts preserving the selected tag
+                const tag = getSelectedTag();
+                renderAndHandle(() => renderPosts(tag), postContainerID);
+            } catch (err) {
+                alert("Failed to create post: " + (err.message || err));
+            }
+        };
+    }
+}
+
 function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
+    // Create the button for leaving a comment (always render it, but may be disabled)
     const button = document.createElement("button");
     button.type = "button";
+    button.className = "leave-comment-btn";
     button.textContent = "Leave a Comment";
+
+    const loggedIn = isLoggedIn();
+    if (!loggedIn) {
+        // disabled, with hover hint
+        button.disabled = true;
+        button.title = "Log in to comment";
+        // do not attach any onclick so clicking does nothing
+        return button;
+    }
+
+    // logged in: normal behavior
     const commentForm = document.createElement("form");
     commentForm.innerHTML = `
-        <input type="text" placeholder="Your comment" required>
+        <textarea placeholder="Your comment" required></textarea>
         <button type="submit">Submit</button>
     `;
     commentForm.onsubmit = async (e) => {
         e.preventDefault();
-        const commentInput = commentForm.querySelector("input");
+        const commentInput = commentForm.querySelector("textarea");
+        // use value (not textContent)
         const comment = commentInput.value.trim();
         if (!comment) return;
         try {
@@ -166,11 +250,13 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
 
 function reactionDiv(reactions, postID) {
     const result = document.createElement("div");
-    const loggedInUser = localStorage.getItem("username") != null;
+    const loggedInUser = isLoggedIn();
 
     const like = document.createElement(loggedInUser ? "button" : "div");
     if (like.tagName === "BUTTON") like.type = "button";
     like.textContent = "👍 ";
+    // mark for potential runtime updates
+    like.className = loggedInUser ? "reaction-btn" : "reaction-inactive";
     const likeSpan = document.createElement("span");
     likeSpan.textContent = String(reactions.likes || 0);
     like.appendChild(likeSpan);
@@ -178,11 +264,15 @@ function reactionDiv(reactions, postID) {
     const dislike = document.createElement(loggedInUser ? "button" : "div");
     if (dislike.tagName === "BUTTON") dislike.type = "button";
     dislike.textContent = "👎 ";
+    dislike.className = loggedInUser ? "reaction-btn" : "reaction-inactive";
     const dislikeSpan = document.createElement("span");
     dislikeSpan.textContent = String(reactions.dislikes || 0);
     dislike.appendChild(dislikeSpan);
 
     if (!loggedInUser) {
+        // non-interactive but add hint on hover; keep visual (not greyed)
+        like.title = "Log in to react";
+        dislike.title = "Log in to react";
         result.append(like, dislike);
         return result;
     }
@@ -243,26 +333,27 @@ function reactionDiv(reactions, postID) {
     return result;
 }
 
-function commentDiv(user, body) {
-    const nameContainer = document.createElement("div");
-    const bodyContainer = document.createElement("div");
-    const result = document.createElement("div");
-    nameContainer.textContent = user;
-    bodyContainer.textContent = body;
-    result.appendChild(nameContainer);
-    result.appendChild(bodyContainer);
-    return result;
-}
+// small helper to update UI elements that depend on auth state without a full reload
+function updateAuthUI() {
+    const loggedIn = localStorage.getItem("username") != null;
 
-function tagsDiv(tags) {
-    const container = document.createElement("div");
-    tags.forEach((tag) => {
-        const tagEl = document.createElement("span");
-        tagEl.className = "tag";
-        tagEl.textContent = tag.name;
-        container.appendChild(tagEl);
+    // create post button
+    const createBtn = document.getElementById("show-create-post");
+    if (createBtn) {
+        createBtn.disabled = !loggedIn;
+        createBtn.title = loggedIn ? "" : "Log in to create post";
+    }
+
+    // leave-comment buttons that are already rendered
+    document.querySelectorAll(".leave-comment-btn").forEach((btn) => {
+        btn.disabled = !loggedIn;
+        btn.title = loggedIn ? "" : "Log in to comment";
     });
-    return container;
+
+    // reaction inactive elements: update title/hint if still present
+    document.querySelectorAll(".reaction-inactive").forEach((el) => {
+        el.title = loggedIn ? "" : "Log in to react";
+    });
 }
 
 async function getPostsJson(tag = "") {
@@ -318,7 +409,43 @@ async function renderAndHandle(renderer, eltID) {
     }
 }
 
+// helper: centralized login check
+function isLoggedIn() {
+    return localStorage.getItem("username") != null;
+}
+
+// initialize UI pieces
 setupAuthButton();
+setupCreatePostUI();
+updateAuthUI();
+// update UI on cross-tab auth changes
+window.addEventListener("storage", () => updateAuthUI());
 
 renderAndHandle(renderTags, tagContainerID);
 renderAndHandle(renderPosts, postContainerID);
+
+function tagsDiv(tags) {
+    const container = document.createElement("div");
+    // tags may be an array of { name: "foo" } or just strings
+    (tags || []).forEach((tag) => {
+        const tagName = typeof tag === "string" ? tag : tag?.name || "";
+        const tagEl = document.createElement("span");
+        tagEl.className = "tag";
+        tagEl.textContent = tagName;
+        container.appendChild(tagEl);
+    });
+    return container;
+}
+
+function commentDiv(user, body) {
+    const nameContainer = document.createElement("div");
+    const bodyContainer = document.createElement("div");
+    const result = document.createElement("div");
+    nameContainer.className = "comment-user";
+    bodyContainer.className = "comment-body";
+    nameContainer.textContent = user || "Anonymous";
+    bodyContainer.textContent = body || "";
+    result.appendChild(nameContainer);
+    result.appendChild(bodyContainer);
+    return result;
+}

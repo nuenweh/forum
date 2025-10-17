@@ -59,7 +59,7 @@ func (db *DB) Delete(src Model, where string, args ...any) error {
 	return err
 }
 
-func (db *DB) Update(src Model, where string) error {
+func (db *DB) Update(src Model, where string, args ...any) error {
 	if where == "" {
 		return errors.New("UPDATE: WHERE query must not be empty")
 	}
@@ -83,6 +83,7 @@ func (db *DB) Update(src Model, where string) error {
 		strings.Join(pairs, ", "),
 		where,
 	)
+	ptrs = append(ptrs, args...)
 	_, err = db.Exec(query, ptrs...)
 	return err
 }
@@ -161,7 +162,7 @@ func (db *DB) UpdateOrCreate(obj Model, where string, args ...any) error {
 		return err
 	}
 
-	return db.Update(obj, where)
+	return db.Update(obj, where, args...)
 }
 
 func getFields(src any, guard bool) (cols []string, ptrs []any, err error) {

@@ -32,7 +32,7 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	reaction.UserID = uint(userID)
 	reaction.PostID = uint(postID)
 
-	err = m.DB.UpdateOrCreate(&reaction, "post_id = "+post)
+	err = m.DB.UpdateOrCreate(&reaction, "post_id = ?", post)
 
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
@@ -52,8 +52,11 @@ func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {
 
 	err := m.DB.Delete(
 		&models.Reaction{},
-		"post_id = "+postID+
-			` AND user_id = `+strconv.Itoa(int(userID)))
+		"post_id = ? AND user_id = ?", postID, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		ErrorHandler(w, "Reaction not found", http.StatusNotFound)
+		return
+	}
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error unreacting:", err)
@@ -68,14 +71,15 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		ErrorHandler(w, "Bad request", http.StatusBadRequest)
 		return
 	}
-	likes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = "+postID+" AND is_dislike = 0")
+	likes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = ? AND is_dislike = ?", postID, false)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error indexing reactions:", err)
 		return
 	}
 
-	dislikes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = "+postID+" AND is_dislike = 1")
+	dislikes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = ? AND is_dislike = ?", postID, true)
+
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
 		log.Println("Error indexing reactions:", err)
@@ -88,7 +92,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		ptr = nil
 	} else {
-		err := m.DB.Fetch(&reaction, "post_id = "+postID+` AND user_id = `+strconv.Itoa(int(user)))
+		err := m.DB.Fetch(&reaction, "post_id = ? AND user_id = ?", postID, user)
 		if errors.Is(err, sql.ErrNoRows) {
 			ptr = nil
 		} else if err != nil {

@@ -29,16 +29,12 @@ async function getPost(id) {
     return apiGet(`posts/${id}`);
 }
 
-async function createPost(title, body, posted_by) {
-    return apiRest("posts", { title, body, posted_by });
+async function createPost(title, body) {
+    return apiRest("posts", { title, body });
 }
 
 async function updatePost(id, title, body) {
     return apiRest(`posts/${id}`, { title, body }, "PUT");
-}
-
-async function patchPost(id, data) {
-    return apiRest(`posts/${id}`, data, "PATCH");
 }
 
 async function deletePost(id) {
@@ -95,7 +91,6 @@ export {
     getPostTags,
     getTags,
     likePost,
-    patchPost,
     unreact,
     updatePost,
 };
