@@ -87,7 +87,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		ptr = nil
 	} else {
-		err := m.DB.Fetch(&reaction, "post_id = ? AND user_id = ?" /* postID,*/, user)
+		err := m.DB.Fetch(&reaction, "post_id = ? AND user_id = ?", postID, user)
 		if errors.Is(err, sql.ErrNoRows) {
 			ptr = nil
 		} else if err != nil {
