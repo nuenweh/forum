@@ -104,11 +104,13 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 		Expires:  sesh.ExpiresAt,
 	})
 
-	json.NewEncoder(w).Encode(map[string]any{
-		"name":   credentials.Name,
-		"email":  credentials.Email,
-		"userID": credentials.ID,
-	})
+	userNoPassword := UserNoPassword{
+		Name:   credentials.Name,
+		Email:  credentials.Email,
+		UserID: credentials.ID,
+	}
+
+	json.NewEncoder(w).Encode(userNoPassword)
 }
 
 func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
@@ -176,11 +178,13 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		Expires:  sesh.ExpiresAt,
 	})
 
-	json.NewEncoder(w).Encode(map[string]any{
-		"name":   credentials.Name,
-		"email":  credentials.Email,
-		"userID": credentials.ID,
-	})
+	userNoPassword := UserNoPassword{
+		Name:   credentials.Name,
+		Email:  credentials.Email,
+		UserID: credentials.ID,
+	}
+
+	json.NewEncoder(w).Encode(userNoPassword)
 }
 
 func randomString(n int) string {
@@ -299,4 +303,10 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"status":"logged in"}`))
+}
+
+type UserNoPassword struct {
+	Name   string `json:"name"`
+	Email  string `json:"email"`
+	UserID uint   `json:"user_id"`
 }

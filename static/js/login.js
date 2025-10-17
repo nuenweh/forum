@@ -27,7 +27,7 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
         const data = await res.json();
         localStorage.setItem("username", data.name);
         localStorage.setItem("email", data.email);
-        localStorage.setItem("userID", data.userID);
+        localStorage.setItem("userID", data.user_id);
         window.location.href = "/";
     } catch (err) {
         console.error(err);

@@ -83,13 +83,13 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 
 	user, ok := m.IsAuthorized(r)
 	reaction := models.Reaction{}
-	ptr := &reaction.IsDislike
+	dislikePtr := &reaction.IsDislike
 	if !ok {
-		ptr = nil
+		dislikePtr = nil
 	} else {
 		err := m.DB.Fetch(&reaction, "post_id = ? AND user_id = ?", postID, user)
 		if errors.Is(err, sql.ErrNoRows) {
-			ptr = nil
+			dislikePtr = nil
 		} else if err != nil {
 			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
@@ -101,7 +101,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		Dislikes  int   `json:"dislikes"`
 		UserLiked *bool `json:"user_disliked"`
 	}{
-		len(likes), len(dislikes), ptr,
+		len(likes), len(dislikes), dislikePtr,
 	}
 	err = json.NewEncoder(w).Encode(reactions)
 	if err != nil {
