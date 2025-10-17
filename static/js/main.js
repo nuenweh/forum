@@ -415,15 +415,8 @@ async function renderAndHandle(renderer, eltID) {
 
 // helper: centralized login check
 function isLoggedIn() {
-    let user;
-    getSession()
-        .then((session) => {
-            user = session != null;
-        })
-        .catch(() => {
-            user = false;
-        });
-    return user;
+    localStorage.getItem("username");
+    return localStorage.getItem("username") != null;
 }
 
 function showWarning(msg) {
@@ -442,19 +435,17 @@ if (isLoggedIn()) {
             localStorage.setItem("username", session.name);
             localStorage.setItem("email", session.email);
             localStorage.setItem("userID", session.user_id);
+        } else {
+            logout();
         }
     } catch (err) {
         console.warn("Failed to check session:", err);
-    }
-    try {
-        logout();
-    } catch (err) {
-        console.warn("Failed to logout invalid session:", err);
     }
 } else {
     localStorage.removeItem("username");
     localStorage.removeItem("email");
     localStorage.removeItem("userID");
+    window.location.href = "/";
 }
 setupAuthButton();
 setupCreatePostUI();
