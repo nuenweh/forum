@@ -10,11 +10,9 @@ import (
 	"forum/internal/models"
 	"forum/internal/pwdhash"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
@@ -193,18 +191,6 @@ func randomString(n int) string {
 	return hex.EncodeToString(b)
 }
 
-func ErrorHandler(w http.ResponseWriter, msg string, code int, errs ...error) {
-	http.Error(w, msg, code)
-	if code >= 500 {
-		_, file, line, ok := runtime.Caller(1)
-		if ok {
-			log.Printf("[INTERNAL] %s:%d | %s | %v\n", file, line, msg, errors.Join(errs...))
-		} else {
-			log.Printf("[INTERNAL] unknown location | %s | %v\n", msg, errors.Join(errs...))
-		}
-	}
-}
-
 const SessionExpireDuration = time.Hour * 24 * 30 * 6
 
 var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
@@ -278,7 +264,6 @@ func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"status":"logged out"}`))
-	fmt.Println("Successful logout for", sesh.UserID)
 }
 
 func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
