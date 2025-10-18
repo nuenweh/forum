@@ -257,7 +257,13 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = json.NewEncoder(w).Encode(user)
+	var userNoPassword = userWithoutPassword{
+		Name:   user.Name,
+		Email:  user.Email,
+		UserID: user.ID,
+	}
+
+	err = json.NewEncoder(w).Encode(userNoPassword)
 	if err != nil {
 		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 		return

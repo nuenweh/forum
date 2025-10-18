@@ -113,9 +113,11 @@ async function renderPosts(tag = "") {
             commentsContainer.style.display = commentsVisible
                 ? "block"
                 : "none";
+            // compute count from actual DOM so newly appended comments are reflected
+            const count = commentsContainer.children.length;
             showComments.textContent = `${
                 commentsVisible ? "Hide" : "Show"
-            } Comments (${(post.comments || []).length})`;
+            } Comments (${count})`;
             showComments.setAttribute("aria-expanded", String(commentsVisible));
         };
 
@@ -177,9 +179,7 @@ function setupCreatePostUI() {
     if (form) {
         form.onsubmit = async (e) => {
             e.preventDefault();
-            const title = form
-                .querySelector('input[name="title"]')
-                .value.trim();
+            const title = m.querySelector('input[name="title"]').value.trim();
             const body = form
                 .querySelector('textarea[name="body"]')
                 .value.trim();
@@ -238,7 +238,17 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
                 commentDiv(localStorage.getItem("username"), comment)
             );
             commentForm.remove();
-            if (commentsContainer.style.display === "none") {
+
+            // update the showComments button to reflect the new count
+            const count = commentsContainer.children.length;
+            const isVisible = commentsContainer.style.display !== "none";
+            showCommentsBtn.textContent = `${
+                isVisible ? "Hide" : "Show"
+            } Comments (${count})`;
+            showCommentsBtn.setAttribute("aria-expanded", String(isVisible));
+
+            if (!isVisible) {
+                // open comments if they were hidden (existing behavior)
                 showCommentsBtn.click();
             }
         } catch (err) {
@@ -286,6 +296,18 @@ function reactionDiv(reactions, postID) {
         reactionState = reactions.user_disliked ? "dislike" : "like";
     }
 
+    // initialize active class based on current state
+    if (reactionState === "like") {
+        like.classList.add("active-reaction");
+        dislike.classList.remove("active-reaction");
+    } else if (reactionState === "dislike") {
+        dislike.classList.add("active-reaction");
+        like.classList.remove("active-reaction");
+    } else {
+        like.classList.remove("active-reaction");
+        dislike.classList.remove("active-reaction");
+    }
+
     like.onclick = async () => {
         try {
             if (reactionState === "like") {
@@ -293,6 +315,7 @@ function reactionDiv(reactions, postID) {
                 reactions.likes = Math.max(0, (reactions.likes || 0) - 1);
                 likeSpan.textContent = String(reactions.likes);
                 reactionState = null;
+                like.classList.remove("active-reaction");
             } else {
                 await likePost(postID);
                 if (reactionState === "dislike") {
@@ -301,10 +324,12 @@ function reactionDiv(reactions, postID) {
                         (reactions.dislikes || 0) - 1
                     );
                     dislikeSpan.textContent = String(reactions.dislikes);
+                    dislike.classList.remove("active-reaction");
                 }
                 reactions.likes = (reactions.likes || 0) + 1;
                 likeSpan.textContent = String(reactions.likes);
                 reactionState = "like";
+                like.classList.add("active-reaction");
             }
         } catch (err) {
             showWarning("Failed to update reaction: " + (err.message || err));
@@ -318,15 +343,18 @@ function reactionDiv(reactions, postID) {
                 reactions.dislikes = Math.max(0, (reactions.dislikes || 0) - 1);
                 dislikeSpan.textContent = String(reactions.dislikes);
                 reactionState = null;
+                dislike.classList.remove("active-reaction");
             } else {
                 await dislikePost(postID);
                 if (reactionState === "like") {
                     reactions.likes = Math.max(0, (reactions.likes || 0) - 1);
                     likeSpan.textContent = String(reactions.likes);
+                    like.classList.remove("active-reaction");
                 }
                 reactions.dislikes = (reactions.dislikes || 0) + 1;
                 dislikeSpan.textContent = String(reactions.dislikes);
                 reactionState = "dislike";
+                dislike.classList.add("active-reaction");
             }
         } catch (err) {
             showWarning("Failed to update reaction: " + (err.message || err));

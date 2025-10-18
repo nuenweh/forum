@@ -104,10 +104,6 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/posts" {
-		m.PostIndex(w, r)
-		return
-	}
 	postID := r.PathValue("id")
 	if postID == "" {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
@@ -118,9 +114,11 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		ErrorHandler(w, "post ID must be a positive integer", http.StatusBadRequest)
+		return
 	}
 
 	post := models.Post{}
+
 	err = m.DB.Fetch(&post, "id = ?", postID)
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "Not found", http.StatusNotFound)
