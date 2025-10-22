@@ -35,18 +35,24 @@ async function renderTags() {
 
     const form = document.createElement("form");
     form.id = "tag-form";
+    form.className = "tag-form";
     tagContainer.appendChild(form);
 
-    // helper to create a radio + label wrapped for better accessibility
     const makeOption = (value, labelText, checked = false) => {
         const label = document.createElement("label");
+        label.className = "tag-option";
         const input = document.createElement("input");
         input.type = "radio";
         input.name = "tag";
         input.value = value;
+        input.className = "tag-input";
         if (checked) input.checked = true;
         label.appendChild(input);
-        label.appendChild(document.createTextNode(" " + labelText));
+
+        const textSpan = document.createElement("span");
+        textSpan.className = "tag-label-text";
+        textSpan.textContent = labelText;
+        label.appendChild(textSpan);
         return label;
     };
 
@@ -73,11 +79,13 @@ async function renderPosts(tag = "") {
 
     posts.forEach((post) => {
         const postDiv = document.createElement("div");
-        postDiv.className = "post";
+        postDiv.className = "post-card";
 
-        const title = document.createElement("h3");
+        const title = document.createElement("h2");
+        title.className = "post-title";
         title.textContent = post.title;
         const body = document.createElement("p");
+        body.className = "post-body";
         body.textContent = post.body;
 
         postDiv.append(title, body);
@@ -89,31 +97,39 @@ async function renderPosts(tag = "") {
         postDiv.appendChild(reactionsDiv);
 
         const tagsElement = tagsDiv(post.tags || []);
+        postDiv.appendChild(tagsElement);
+
+        const actionsDiv = document.createElement("div");
+        actionsDiv.className = "post-actions";
+        postDiv.appendChild(actionsDiv);
 
         const showComments = document.createElement("button");
         showComments.type = "button";
+        showComments.className = "btn btn-comments";
         showComments.textContent = `Show Comments (${
             (post.comments || []).length
         })`;
         showComments.setAttribute("aria-expanded", "false");
         let commentsVisible = false;
         const commentsContainer = document.createElement("div");
-        commentsContainer.style.display = "none";
+        commentsContainer.className = "comments-container hidden";
 
-        // Always render leave-comment button; leaveCommentBtn itself will disable when needed
         const leaveComment = leaveCommentBtn(
             post.id,
             commentsContainer,
             showComments
         );
-        postDiv.appendChild(leaveComment);
+        actionsDiv.appendChild(leaveComment);
+        actionsDiv.appendChild(showComments);
 
         showComments.onclick = () => {
             commentsVisible = !commentsVisible;
-            commentsContainer.style.display = commentsVisible
-                ? "block"
-                : "none";
-            // compute count from actual DOM so newly appended comments are reflected
+            if (commentsVisible) {
+                commentsContainer.classList.remove("hidden");
+            } else {
+                commentsContainer.classList.add("hidden");
+            }
+
             const count = commentsContainer.children.length;
             showComments.textContent = `${
                 commentsVisible ? "Hide" : "Show"
@@ -121,11 +137,8 @@ async function renderPosts(tag = "") {
             showComments.setAttribute("aria-expanded", String(commentsVisible));
         };
 
-        postDiv.appendChild(tagsElement);
-        postDiv.appendChild(showComments);
         postDiv.appendChild(commentsContainer);
 
-        // Render comments
         (post.comments || []).forEach((comment) => {
             const commentElement = commentDiv(comment.posted_by, comment.body);
             commentsContainer.appendChild(commentElement);
@@ -134,7 +147,6 @@ async function renderPosts(tag = "") {
     });
 }
 
-// helper to read currently selected tag (used to re-render after creating a post)
 function getSelectedTag() {
     const form = document.getElementById("tag-form");
     if (!form) return "";
@@ -142,44 +154,80 @@ function getSelectedTag() {
     return fd.get("tag") || "";
 }
 
-// Setup the inline create-post UI: toggle button, cancel, and submit handling.
 function setupCreatePostUI() {
-    const btn = document.getElementById("show-create-post");
     const container = document.getElementById("create-post-container");
-    if (!btn || !container) return;
+    const categoryToggle = document.getElementById("toggle-categories");
+    if (!container) return;
 
     const form = document.getElementById("create-post-form");
     const cancel = document.getElementById("create-post-cancel");
+    const quickInput = document.getElementById("quick-title-input");
+    const expandedSection = document.querySelector(".create-expanded");
+    const expandedTitle = form
+        ? form.querySelector(".expanded-title-input")
+        : null;
 
-    // set initial enabled/disabled state based on login
-    const setCreateBtnState = () => {
-        const loggedIn = localStorage.getItem("username") != null;
-        btn.disabled = !loggedIn;
-        btn.title = loggedIn ? "" : "Log in to create post";
-    };
-    setCreateBtnState();
+    const loggedIn = localStorage.getItem("username") != null;
+    if (quickInput) {
+        quickInput.disabled = !loggedIn;
+        quickInput.title = loggedIn ? "" : "Log in to create post";
+        quickInput.placeholder = loggedIn
+            ? "Create new post"
+            : "Log in to create post";
+    }
 
-    btn.onclick = () => {
-        // if disabled, do nothing
-        if (btn.disabled) return;
-        const isHidden = getComputedStyle(container).display === "none";
-        container.style.display = isHidden ? "" : "none";
-        btn.textContent = isHidden ? "Hide New Post" : "New Post";
-    };
+    // When quick input is focused, show the expanded form and move the value into the real title
+    if (quickInput && expandedSection && expandedTitle) {
+        quickInput.addEventListener("focus", () => {
+            expandedSection.classList.remove("hidden");
+            // replace placeholder with actual label
+            quickInput.placeholder = "Post title";
+            // copy current quick input value into the expanded title input
+            expandedTitle.value = quickInput.value || "";
+            // focus expanded title for user to edit if empty
+            setTimeout(() => expandedTitle.focus(), 0);
+        });
+
+        // Keep syncing quick input to expanded title
+        quickInput.addEventListener("input", () => {
+            expandedTitle.value = quickInput.value;
+        });
+        expandedTitle.addEventListener("input", () => {
+            quickInput.value = expandedTitle.value;
+        });
+
+        // If expanded title loses focus and body is empty and title empty, collapse back
+        expandedSection.addEventListener("focusout", (e) => {
+            // If focus moved to an element inside expandedSection, do nothing
+            if (expandedSection.contains(e.relatedTarget)) return;
+            const body = form.querySelector('textarea[name="body"]');
+            const titleVal = expandedTitle.value.trim();
+            const bodyVal = body ? body.value.trim() : "";
+            if (!titleVal && !bodyVal) {
+                expandedSection.classList.add("hidden");
+                quickInput.placeholder = "Create new post";
+            }
+        });
+    }
 
     if (cancel) {
         cancel.onclick = (e) => {
             e.preventDefault();
-            container.style.display = "none";
-            btn.textContent = "New Post";
+            if (expandedSection) expandedSection.classList.add("hidden");
             if (form) form.reset();
+            if (quickInput) {
+                quickInput.placeholder = "Create new post";
+                quickInput.value = "";
+            }
         };
     }
 
     if (form) {
         form.onsubmit = async (e) => {
             e.preventDefault();
-            const title = m.querySelector('input[name="title"]').value.trim();
+            const title = form
+                .querySelector('input[name="title"]')
+                .value.trim();
             const body = form
                 .querySelector('textarea[name="body"]')
                 .value.trim();
@@ -190,9 +238,12 @@ function setupCreatePostUI() {
             try {
                 await createPost(title, body);
                 form.reset();
-                container.style.display = "none";
-                btn.textContent = "New Post";
-                // Re-render posts preserving the selected tag
+                if (expandedSection) expandedSection.classList.add("hidden");
+                if (quickInput) {
+                    quickInput.placeholder = "Create new post";
+                    quickInput.value = "";
+                }
+
                 const tag = getSelectedTag();
                 renderAndHandle(() => renderPosts(tag), postContainerID);
             } catch (err) {
@@ -200,58 +251,85 @@ function setupCreatePostUI() {
             }
         };
     }
+
+    if (categoryToggle) {
+        const el = document.getElementById("category-select");
+        categoryToggle.onclick = () => {
+            const isHidden = el.classList.contains("hidden");
+            if (isHidden) {
+                el.classList.remove("hidden");
+            } else {
+                el.classList.add("hidden");
+            }
+            categoryToggle.textContent = isHidden
+                ? "Hide categories"
+                : "Show categories";
+        };
+
+        if (el.classList.contains("hidden")) {
+            categoryToggle.textContent = "Show categories";
+        }
+    }
 }
 
 function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
-    // Create the button for leaving a comment (always render it, but may be disabled)
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "leave-comment-btn";
+    button.className = "leave-comment-btn btn btn-action";
     button.textContent = "Leave a Comment";
 
     const loggedIn = isLoggedIn();
     if (!loggedIn) {
-        // disabled, with hover hint
         button.disabled = true;
         button.title = "Log in to comment";
-        // do not attach any onclick so clicking does nothing
         return button;
     }
 
-    // logged in: normal behavior
     const commentForm = document.createElement("form");
+    commentForm.className = "comment-form";
     commentForm.innerHTML = `
-        <textarea placeholder="Your comment" required></textarea>
-        <button type="submit">Submit</button>
+        <textarea placeholder="Your comment" required class="form-textarea"></textarea>
+        <button type="submit" class="btn btn-success">Submit</button>
+        <button type="button" class="btn btn-cancel cancel-comment-btn">Cancel</button>
     `;
+    const commentInput = commentForm.querySelector("textarea");
+    const submitButton = commentForm.querySelector("button[type='submit']");
+    const cancelButton = commentForm.querySelector(".cancel-comment-btn");
+
+    cancelButton.onclick = (e) => {
+        e.preventDefault();
+        commentForm.remove();
+        button.style.display = "inline";
+    };
+
     commentForm.onsubmit = async (e) => {
         e.preventDefault();
-        const commentInput = commentForm.querySelector("textarea");
-        // use value (not textContent)
         const comment = commentInput.value.trim();
         if (!comment) return;
         try {
+            submitButton.disabled = true;
             await createComment(postID, comment, postID);
+            submitButton.disabled = false;
             commentInput.value = "";
+
             button.style.display = "inline";
             commentsContainer.appendChild(
                 commentDiv(localStorage.getItem("username"), comment)
             );
             commentForm.remove();
 
-            // update the showComments button to reflect the new count
             const count = commentsContainer.children.length;
-            const isVisible = commentsContainer.style.display !== "none";
+            const isVisible = !commentsContainer.classList.contains("hidden");
             showCommentsBtn.textContent = `${
                 isVisible ? "Hide" : "Show"
             } Comments (${count})`;
             showCommentsBtn.setAttribute("aria-expanded", String(isVisible));
 
             if (!isVisible) {
-                // open comments if they were hidden (existing behavior)
                 showCommentsBtn.click();
             }
         } catch (err) {
+            submitButton.disabled = false;
             showWarning("Failed to submit comment: " + (err.message || err));
         }
     };
@@ -264,14 +342,15 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
 
 function reactionDiv(reactions, postID) {
     const result = document.createElement("div");
+    result.className = "reaction-controls";
     const loggedInUser = isLoggedIn();
 
     const like = document.createElement(loggedInUser ? "button" : "div");
     if (like.tagName === "BUTTON") like.type = "button";
     like.textContent = "👍 ";
-    // mark for potential runtime updates
     like.className = loggedInUser ? "reaction-btn" : "reaction-inactive";
     const likeSpan = document.createElement("span");
+    likeSpan.className = "reaction-count";
     likeSpan.textContent = String(reactions.likes || 0);
     like.appendChild(likeSpan);
 
@@ -280,11 +359,11 @@ function reactionDiv(reactions, postID) {
     dislike.textContent = "👎 ";
     dislike.className = loggedInUser ? "reaction-btn" : "reaction-inactive";
     const dislikeSpan = document.createElement("span");
+    dislikeSpan.className = "reaction-count";
     dislikeSpan.textContent = String(reactions.dislikes || 0);
     dislike.appendChild(dislikeSpan);
 
     if (!loggedInUser) {
-        // non-interactive but add hint on hover; keep visual (not greyed)
         like.title = "Log in to react";
         dislike.title = "Log in to react";
         result.append(like, dislike);
@@ -296,7 +375,6 @@ function reactionDiv(reactions, postID) {
         reactionState = reactions.user_disliked ? "dislike" : "like";
     }
 
-    // initialize active class based on current state
     if (reactionState === "like") {
         like.classList.add("active-reaction");
         dislike.classList.remove("active-reaction");
@@ -310,6 +388,9 @@ function reactionDiv(reactions, postID) {
 
     like.onclick = async () => {
         try {
+            like.disabled = true;
+            dislike.disabled = true;
+
             if (reactionState === "like") {
                 await unreact(postID);
                 reactions.likes = Math.max(0, (reactions.likes || 0) - 1);
@@ -333,11 +414,17 @@ function reactionDiv(reactions, postID) {
             }
         } catch (err) {
             showWarning("Failed to update reaction: " + (err.message || err));
+        } finally {
+            like.disabled = false;
+            dislike.disabled = false;
         }
     };
 
     dislike.onclick = async () => {
         try {
+            like.disabled = true;
+            dislike.disabled = true;
+
             if (reactionState === "dislike") {
                 await unreact(postID);
                 reactions.dislikes = Math.max(0, (reactions.dislikes || 0) - 1);
@@ -358,6 +445,9 @@ function reactionDiv(reactions, postID) {
             }
         } catch (err) {
             showWarning("Failed to update reaction: " + (err.message || err));
+        } finally {
+            like.disabled = false;
+            dislike.disabled = false;
         }
     };
 
@@ -365,24 +455,21 @@ function reactionDiv(reactions, postID) {
     return result;
 }
 
-// small helper to update UI elements that depend on auth state without a full reload
 function updateAuthUI() {
     const loggedIn = localStorage.getItem("username") != null;
 
-    // create post button
-    const createBtn = document.getElementById("show-create-post");
-    if (createBtn) {
-        createBtn.disabled = !loggedIn;
-        createBtn.title = loggedIn ? "" : "Log in to create post";
+    // Update quick create input state
+    const quickInput = document.getElementById("quick-title-input");
+    if (quickInput) {
+        quickInput.disabled = !loggedIn;
+        quickInput.title = loggedIn ? "" : "Log in to create post";
     }
 
-    // leave-comment buttons that are already rendered
     document.querySelectorAll(".leave-comment-btn").forEach((btn) => {
         btn.disabled = !loggedIn;
         btn.title = loggedIn ? "" : "Log in to comment";
     });
 
-    // reaction inactive elements: update title/hint if still present
     document.querySelectorAll(".reaction-inactive").forEach((el) => {
         el.title = loggedIn ? "" : "Log in to react";
     });
@@ -408,16 +495,20 @@ function setupAuthButton() {
         const loginLink = document.createElement("a");
         loginLink.href = "/login";
         loginLink.textContent = "Login";
+        loginLink.className = "auth-link auth-login";
         const signupLink = document.createElement("a");
         signupLink.href = "/register";
         signupLink.textContent = "Sign Up";
+        signupLink.className = "auth-link auth-signup btn btn-primary";
         container.append(loginLink, document.createTextNode(" "), signupLink);
     } else {
         const usernameSpan = document.createElement("span");
         usernameSpan.textContent = `Hello, ${username}`;
+        usernameSpan.className = "auth-username";
         const logoutButton = document.createElement("button");
         logoutButton.type = "button";
         logoutButton.textContent = "Logout";
+        logoutButton.className = "btn btn-secondary auth-logout";
         logoutButton.onclick = () => {
             localStorage.removeItem("username");
             logout().then(() => {
@@ -437,27 +528,27 @@ async function renderAndHandle(renderer, eltID) {
         await renderer();
     } catch (error) {
         const container = document.getElementById(eltID);
-        container.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+        container.innerHTML = `<div class="error-message">Error: ${error.message}</div>`;
     }
 }
 
-// helper: centralized login check
 function isLoggedIn() {
-    // return a true/false indicating whether we have a cached username
     return Boolean(localStorage.getItem("username"));
 }
 
 function showWarning(msg) {
     const container = document.getElementById("warning-container");
-    if (container) {
-        container.textContent = msg;
-        container.style.display = "block";
+    const messageSpan = document.getElementById("warning-message");
+    if (container && messageSpan) {
+        messageSpan.textContent = msg;
+        container.classList.remove("hidden");
+        setTimeout(() => {
+            container.classList.add("hidden");
+        }, 5000);
     }
 }
 
-// initialize UI pieces
 (async function initUI() {
-    // If we think the user is logged in, verify the server session.
     if (isLoggedIn()) {
         console.log("Verifying session with server...");
         try {
@@ -468,7 +559,6 @@ function showWarning(msg) {
                 localStorage.setItem("email", session.email);
                 localStorage.setItem("userID", session.user_id);
             } else {
-                // Server says session is gone: clear local state and update UI.
                 console.log("Session is invalid.");
                 localStorage.removeItem("username");
                 localStorage.removeItem("email");
@@ -476,11 +566,9 @@ function showWarning(msg) {
                 showWarning("Session expired — please log in.");
             }
         } catch (err) {
-            // Network/server error while checking session — don't force navigation.
             console.warn("Failed to check session:", err);
         }
     } else {
-        // Not logged in: ensure local state is cleared. Do NOT redirect to "/".
         localStorage.removeItem("username");
         localStorage.removeItem("email");
         localStorage.removeItem("userID");
@@ -489,11 +577,8 @@ function showWarning(msg) {
     setupAuthButton();
     setupCreatePostUI();
     updateAuthUI();
-    // update UI on cross-tab auth changes
     window.addEventListener("storage", () => updateAuthUI());
 
-    // Poll the server periodically to detect server-side session expiry.
-    // If the session is invalidated on the server, clear local state and update UI.
     setInterval(async () => {
         if (!isLoggedIn()) return;
         try {
@@ -509,7 +594,7 @@ function showWarning(msg) {
         } catch (err) {
             console.warn("Session poll failed:", err);
         }
-    }, 30000); // poll every 30s (adjust as desired)
+    }, 30000);
 
     renderAndHandle(renderTags, tagContainerID);
     renderAndHandle(renderPosts, postContainerID);
@@ -517,11 +602,11 @@ function showWarning(msg) {
 
 function tagsDiv(tags) {
     const container = document.createElement("div");
-    // tags may be an array of { name: "foo" } or just strings
+    container.className = "post-tags";
     (tags || []).forEach((tag) => {
         const tagName = typeof tag === "string" ? tag : tag?.name || "";
         const tagEl = document.createElement("span");
-        tagEl.className = "tag";
+        tagEl.className = "tag-label";
         tagEl.textContent = tagName;
         container.appendChild(tagEl);
     });
@@ -532,6 +617,7 @@ function commentDiv(user, body) {
     const nameContainer = document.createElement("div");
     const bodyContainer = document.createElement("div");
     const result = document.createElement("div");
+    result.className = "comment-item";
     nameContainer.className = "comment-user";
     bodyContainer.className = "comment-body";
     nameContainer.textContent = user || "Anonymous";

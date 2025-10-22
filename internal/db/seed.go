@@ -16,6 +16,10 @@ func Seed(db *models.DB) error {
 	return nil
 }
 
+func Seed2(db *models.DB) error {
+	return nil
+}
+
 func createUser(name, email, password string) *models.User {
 	password, _ = pwdhash.HashPassword(password)
 	user := models.User{
@@ -31,7 +35,7 @@ func uintPtr(i uint) *uint {
 }
 
 var data = []models.Model{
-	createUser("default", "admin@example.com", "fdsajkl;"),
+	createUser("akimka", "admin@example.com", "fdsajkl;"),
 	&models.Post{
 		Title: `Sysco Is Not "Ruining Restaurants"`,
 		Body: `This article is somewhat down so here it is archived: https://archive.is/n08XL

@@ -13,11 +13,11 @@ import (
 	"time"
 )
 
-func Start(address string) error {
+func Start(address, dbPath string) error {
 	seed := flag.Bool("seed", false, "use for seeding the database")
 	flag.Parse()
 
-	database, err := db.Create(DBPath, *seed)
+	database, err := db.Create(dbPath, *seed)
 	if err != nil {
 		return err
 	}
@@ -59,5 +59,3 @@ func Start(address string) error {
 	}
 	return nil
 }
-
-const DBPath = "./database.db"

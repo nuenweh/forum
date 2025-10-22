@@ -24,7 +24,7 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 		createTable(
 			`posts`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-			title text NOT NULL,
+			title text,
 			body text,
 			parent_id INTEGER,
 			posted_by INTEGER NOT NULL,
