@@ -163,9 +163,6 @@ function setupCreatePostUI() {
     const cancel = document.getElementById("create-post-cancel");
     const quickInput = document.getElementById("quick-title-input");
     const expandedSection = document.querySelector(".create-expanded");
-    const expandedTitle = form
-        ? form.querySelector(".expanded-title-input")
-        : null;
 
     const loggedIn = localStorage.getItem("username") != null;
     if (quickInput) {
@@ -176,32 +173,16 @@ function setupCreatePostUI() {
             : "Log in to create post";
     }
 
-    // When quick input is focused, show the expanded form and move the value into the real title
-    if (quickInput && expandedSection && expandedTitle) {
+    if (quickInput && expandedSection) {
         quickInput.addEventListener("focus", () => {
             expandedSection.classList.remove("hidden");
-            // replace placeholder with actual label
             quickInput.placeholder = "Post title";
-            // copy current quick input value into the expanded title input
-            expandedTitle.value = quickInput.value || "";
-            // focus expanded title for user to edit if empty
-            setTimeout(() => expandedTitle.focus(), 0);
         });
 
-        // Keep syncing quick input to expanded title
-        quickInput.addEventListener("input", () => {
-            expandedTitle.value = quickInput.value;
-        });
-        expandedTitle.addEventListener("input", () => {
-            quickInput.value = expandedTitle.value;
-        });
-
-        // If expanded title loses focus and body is empty and title empty, collapse back
         expandedSection.addEventListener("focusout", (e) => {
-            // If focus moved to an element inside expandedSection, do nothing
             if (expandedSection.contains(e.relatedTarget)) return;
             const body = form.querySelector('textarea[name="body"]');
-            const titleVal = expandedTitle.value.trim();
+            const titleVal = quickInput.value.trim();
             const bodyVal = body ? body.value.trim() : "";
             if (!titleVal && !bodyVal) {
                 expandedSection.classList.add("hidden");
@@ -222,6 +203,44 @@ function setupCreatePostUI() {
         };
     }
 
+    // Add tag selector section
+    const tagSelector = document.createElement("div");
+    tagSelector.className = "tag-selector-container";
+    if (expandedSection) {
+        expandedSection.insertBefore(
+            tagSelector,
+            form.querySelector('button[type="submit"]').parentNode
+        );
+    }
+
+    // Load and render available tags
+    const loadTags = async () => {
+        try {
+            const tags = await getTags();
+            tagSelector.innerHTML =
+                '<label class="tag-selector-label">Select categories:</label><div class="tag-selector"></div>';
+            const container = tagSelector.querySelector(".tag-selector");
+
+            tags.forEach((tag) => {
+                const tagBtn = document.createElement("label");
+                tagBtn.className = "tag-option";
+                const input = document.createElement("input");
+                input.type = "checkbox";
+                input.name = "post-tags";
+                input.value = tag.name;
+                input.className = "tag-input";
+                const textSpan = document.createElement("span");
+                textSpan.className = "tag-label-text";
+                textSpan.textContent = tag.name;
+                tagBtn.append(input, textSpan);
+                container.appendChild(tagBtn);
+            });
+        } catch (err) {
+            console.error("Failed to load tags:", err);
+        }
+    };
+    loadTags();
+
     if (form) {
         form.onsubmit = async (e) => {
             e.preventDefault();
@@ -232,11 +251,18 @@ function setupCreatePostUI() {
                 .querySelector('textarea[name="body"]')
                 .value.trim();
             if (!title || !body) {
+                console.log("title or body missing");
                 showWarning("Title and body are required.");
                 return;
             }
+
+            // Get selected tags
+            const selectedTags = Array.from(
+                form.querySelectorAll('input[name="post-tags"]:checked')
+            ).map((input) => input.value);
+
             try {
-                await createPost(title, body);
+                await createPost(title, body, selectedTags);
                 form.reset();
                 if (expandedSection) expandedSection.classList.add("hidden");
                 if (quickInput) {

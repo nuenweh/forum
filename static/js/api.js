@@ -29,8 +29,8 @@ async function getPost(id) {
     return apiGet(`posts/${id}`);
 }
 
-async function createPost(title, body) {
-    return apiRest("posts", { title, body });
+async function createPost(title, body, tags = []) {
+    return apiRest("posts", { title, body, tags });
 }
 
 async function updatePost(id, title, body) {

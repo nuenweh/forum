@@ -153,21 +153,63 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 
 	post.PostedBy = userID
 
-	fmt.Println("Got a post store:", post)
-
 	if invalidFields := validatePost(post); len(invalidFields) != 0 {
-		fmt.Println("It's inside of validation")
-		fmt.Println("Validation errors:", strings.Join(invalidFields, ", "))
 		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
 
-	post.ID, err = m.DB.Create(&post)
+	tx, err := m.DB.Begin()
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, "Internal server error: failed to start transaction", http.StatusInternalServerError, err)
 		return
 	}
-	json.NewEncoder(w).Encode(post.ID)
+
+	defer tx.Rollback()
+
+	result, err := tx.Exec("INSERT INTO posts (title, body, parent_id, posted_by) VALUES (?, ?, ?, ?)", &post.Title, &post.Body, &post.ParentID, &post.PostedBy)
+	if err != nil {
+		ErrorHandler(w, "Internal server error: failed to insert post", http.StatusInternalServerError, err)
+		return
+	}
+
+	postID, err := result.LastInsertId()
+	if err != nil {
+		ErrorHandler(w, "Internal server error: failed to get last insert ID", http.StatusInternalServerError, err)
+		return
+	}
+	post.ID = uint(postID)
+
+	for _, tagName := range post.Tags {
+		tag := models.Tag{}
+		err := tx.QueryRow("SELECT id, name FROM tags WHERE name = ?", tagName).Scan(&tag.ID, &tag.Name)
+
+		if errors.Is(err, sql.ErrNoRows) {
+			ErrorHandler(w, fmt.Sprintf("No such tag: %s", tagName), http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			ErrorHandler(w, "Internal server error: tag lookup failed", http.StatusInternalServerError, err)
+			return
+		}
+
+		_, err = tx.Exec("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)", &post.ID, &tag.ID)
+		if err != nil {
+			ErrorHandler(w, "Internal server error: failed to insert post tag mapping", http.StatusInternalServerError, err)
+			return
+		}
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		ErrorHandler(w, "Internal server error: failed to commit transaction", http.StatusInternalServerError, err)
+		return
+	}
+
+	err = json.NewEncoder(w).Encode(post)
+	if err != nil {
+		ErrorHandler(w, "Internal server error: failed to commit transaction", http.StatusInternalServerError, err)
+		return
+	}
 }
 
 func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {

@@ -13,6 +13,11 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 		return
 	}
 
+	_, err = db.Exec("PRAGMA foreign_keys = ON")
+	if err != nil {
+		return
+	}
+
 	createTable := tableQueryBuilder(drop)
 	tables := []string{
 		createTable(
@@ -29,15 +34,15 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 			parent_id INTEGER,
 			posted_by INTEGER NOT NULL,
 			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-			FOREIGN KEY (posted_by) REFERENCES users(id)`),
+			FOREIGN KEY (posted_by) REFERENCES users(id) ON DELETE CASCADE`),
 		createTable(
 			`post_reactions`,
 			`user_id INTEGER NOT NULL,
 			post_id INTEGER NOT NULL,
 			is_dislike    BOOLEAN NOT NULL,
 			PRIMARY KEY (user_id, post_id),
-			FOREIGN KEY (user_id) REFERENCES users(id),
-			FOREIGN KEY (post_id) REFERENCES posts(id)`),
+			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+			FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE`),
 		createTable(
 			`tags`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -47,15 +52,15 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 			`post_id INTEGER NOT NULL,
 			tag_id INTEGER NOT NULL,
 			PRIMARY KEY (post_id, tag_id),
-			FOREIGN KEY (post_id) REFERENCES posts(id),
-			FOREIGN KEY (tag_id) REFERENCES tags(id)`),
+			FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+			FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE`),
 		createTable(
 			`sessions`,
 			`user_id INTEGER NOT NULL,
 			token TEXT NOT NULL UNIQUE,
 			expires_at DATETIME NOT NULL,
 			PRIMARY KEY (user_id),
-			FOREIGN KEY (user_id) REFERENCES users(id)`),
+			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`),
 	}
 	for i, query := range tables {
 		_, err = db.Exec(query)
