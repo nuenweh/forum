@@ -22,11 +22,66 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 	tagName := r.URL.Query().Get("tag")
 	var posts []*models.Post
 	var err error
+
+	userID, auth := m.IsAuthorized(r)
+
+	tagName = strings.ToLower(tagName)
+
+	queries := map[string]string{
+		"my": `SELECT * FROM posts WHERE parent_id IS NULL AND posted_by = ? ORDER BY id DESC`,
+		"liked": `
+			SELECT posts.*
+			FROM posts
+			JOIN post_reactions ON posts.id = post_reactions.post_id
+			WHERE post_reactions.user_id = ? AND post_reactions.is_dislike = 0 AND posts.parent_id IS NULL
+			ORDER BY id DESC`,
+		"disliked": `
+			SELECT posts.*
+			FROM posts
+			JOIN post_reactions ON posts.id = post_reactions.post_id
+			WHERE post_reactions.user_id = ? AND post_reactions.is_dislike = 1 AND posts.parent_id IS NULL
+			ORDER BY id DESC`,
+	}
+
 	if tagName == "" {
 		posts, err = models.FetchAll[*models.Post](m.DB, "WHERE parent_id IS NULL ORDER BY id DESC")
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
+		}
+	} else if q, ok := queries[tagName]; ok {
+		fmt.Println("Query is in the map")
+		if !auth {
+			ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+		rows, err := m.DB.Query(q, userID)
+		if errors.Is(err, sql.ErrNoRows) {
+			ErrorHandler(w, "No posts found", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			return
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var p models.Post
+			ptrs := []any{&p.ID, &p.Title, &p.Body, &p.ParentID, &p.PostedBy, &p.PostedAt}
+			if err := rows.Scan(ptrs...); err != nil {
+				ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+				return
+			}
+			posts = append(posts, &p)
+		}
+		if err := rows.Err(); err != nil {
+			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			return
+		}
+		fmt.Println("Beginning debug print")
+		for _, p := range posts {
+			fmt.Printf("%#v\n", *p)
 		}
 	} else {
 		var tag models.Tag
@@ -152,7 +207,6 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post.PostedBy = userID
-
 	if invalidFields := validatePost(post); len(invalidFields) != 0 {
 		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
@@ -181,7 +235,7 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 
 	for _, tagName := range post.Tags {
 		tag := models.Tag{}
-		err := tx.QueryRow("SELECT id, name FROM tags WHERE name = ?", tagName).Scan(&tag.ID, &tag.Name)
+		err := tx.QueryRow("SELECT id, name FROM tags WHERE name = ? COLLATE NOCASE", tagName).Scan(&tag.ID, &tag.Name)
 
 		if errors.Is(err, sql.ErrNoRows) {
 			ErrorHandler(w, fmt.Sprintf("No such tag: %s", tagName), http.StatusNotFound)
@@ -307,6 +361,15 @@ func validatePost(p models.Post) []string {
 		errs = append(errs, "body cannot be empty")
 	} else if len(p.Body) > 2000 {
 		errs = append(errs, "body must be 2000 characters or fewer")
+	}
+
+loop:
+	for _, tag := range p.Tags {
+		switch tag {
+		case "my", "all", "liked", "disliked":
+			errs = append(errs, fmt.Sprintf(`"%s" is not a valid tag`, tag))
+			break loop
+		}
 	}
 
 	return errs

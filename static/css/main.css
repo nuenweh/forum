@@ -231,7 +231,7 @@ body {
 }
 
 .btn-success {
-    background-color: var(--secondary-color);
+    background-color: var(--primary-color);
     color: white;
 }
 
@@ -440,7 +440,7 @@ body {
     align-items: center;
     gap: var(--spacing-xs);
     font-size: 1rem;
-    background: transparent;
+    /* background: transparent; */
     border: none;
     cursor: pointer;
     padding: var(--spacing-xs);
@@ -602,6 +602,6 @@ body {
 }
 
 .tag-selector .tag-option input:checked + .tag-label-text {
-    color: var(--primary-color);
+    /* color: var(--primary-color); */
     font-weight: 600;
 }

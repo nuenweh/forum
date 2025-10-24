@@ -28,8 +28,20 @@ async function logout() {
     window.location.href = "/";
 }
 
+function capitalizeFirstLetter(val) {
+    return String(val).charAt(0).toUpperCase() + String(val).slice(1);
+}
+
 async function renderTags() {
-    const tags = await getTags();
+    const tags = [
+        { id: -1, name: "my" },
+        { id: -1, name: "liked" },
+        { id: -1, name: "disliked" },
+        ...(await getTags()),
+    ].map((tag) => ({
+        id: tag.id,
+        name: capitalizeFirstLetter(tag.name),
+    }));
     const tagContainer = document.getElementById(tagContainerID);
     tagContainer.innerHTML = "";
 
@@ -216,7 +228,10 @@ function setupCreatePostUI() {
     // Load and render available tags
     const loadTags = async () => {
         try {
-            const tags = await getTags();
+            const tags = (await getTags()).map((tag) => ({
+                id: tag.id,
+                name: capitalizeFirstLetter(tag.name),
+            }));
             tagSelector.innerHTML =
                 '<label class="tag-selector-label">Select categories:</label><div class="tag-selector"></div>';
             const container = tagSelector.querySelector(".tag-selector");
@@ -507,7 +522,10 @@ async function getPostsJson(tag = "") {
         posts.map(async (post) => {
             post.comments = await getPostComments(post.id);
             post.reactions = await getPostReactions(post.id);
-            post.tags = await getPostTags(post.id);
+            post.tags = (await getPostTags(post.id)).map((tag) => ({
+                id: tag.id,
+                name: capitalizeFirstLetter(tag.name),
+            }));
         })
     );
     return posts;

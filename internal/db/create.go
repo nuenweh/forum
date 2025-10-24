@@ -24,7 +24,7 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 			`users`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
 			name text NOT NULL UNIQUE COLLATE NOCASE,
-			email text NOT NULL UNIQUE,
+			email text NOT NULL UNIQUE COLLATE NOCASE,
 			password text NOT NULL`),
 		createTable(
 			`posts`,
@@ -46,7 +46,7 @@ func Create(dbPath string, drop bool) (db *sql.DB, err error) {
 		createTable(
 			`tags`,
 			`id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-			name text NOT NULL UNIQUE`),
+			name text NOT NULL UNIQUE COLLATE NOCASE`),
 		createTable(
 			`post_tags`,
 			`post_id INTEGER NOT NULL,
