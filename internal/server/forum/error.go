@@ -2,6 +2,7 @@ package forum
 
 import (
 	"errors"
+	"html/template"
 	"log"
 	"net/http"
 	"os"
@@ -9,13 +10,29 @@ import (
 	"runtime"
 )
 
-func ErrorHandler(w http.ResponseWriter, msg string, code int, errs ...error) {
-	http.Error(w, msg, code)
+var tpl = template.Must(template.ParseFiles("html/error.html"))
+
+type HTTPError struct {
+	ErrorCode    int
+	ErrorMessage string
+}
+
+func ErrorHandler(w http.ResponseWriter, r *http.Request, msg string, code int, errs ...error) {
+	err := tpl.Execute(w, HTTPError{code, msg})
+	if err != nil {
+		printError(0, msg, err)
+		http.Error(w, msg, http.StatusInternalServerError)
+		return
+	}
 	if code < 500 {
 		return
 	}
 
-	_, file, line, ok := runtime.Caller(1)
+	printError(1, msg, errs...)
+}
+
+func printError(depth int, msg string, errs ...error) {
+	_, file, line, ok := runtime.Caller(depth + 1)
 	if !ok {
 		log.Printf("unknown location | %s | %v\n", msg, errors.Join(errs...))
 		return

@@ -29,11 +29,11 @@ func (m *Forum) Auth(handler http.HandlerFunc) http.HandlerFunc {
 		sesh := models.Session{}
 		err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
 		if errors.Is(err, sql.ErrNoRows) {
-			ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
+			ErrorHandler(w, r, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError)
 			return
 		}
 		handler(w, r)
@@ -66,15 +66,15 @@ func (m *Forum) PostOwner(handler http.HandlerFunc) http.HandlerFunc {
 			userID, _ := m.CookieToUserID(r)
 			err := m.DB.Fetch(&post, "id = ?", id)
 			if errors.Is(err, sql.ErrNoRows) {
-				ErrorHandler(w, "Post not found", http.StatusNotFound)
+				ErrorHandler(w, r, "Post not found", http.StatusNotFound)
 				return
 			}
 			if err != nil {
-				ErrorHandler(w, "Internal server error", http.StatusInternalServerError)
+				ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError)
 				return
 			}
 			if post.PostedBy != userID {
-				ErrorHandler(w, "You do not own this post", http.StatusForbidden)
+				ErrorHandler(w, r, "You do not own this post", http.StatusForbidden)
 				return
 			}
 			handler(w, r)

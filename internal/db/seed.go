@@ -67,7 +67,7 @@ I've spent the past couple of weeks working on a set of tools to better extract 
 	&models.Reaction{UserID: 1, PostID: 4, IsDislike: true},
 	&models.Reaction{UserID: 1, PostID: 2, IsDislike: true},
 	&models.PostComment{
-		Body:     "sticking out the gyatt",
+		Body:     "This article is stupid! You should be ashamed",
 		ParentID: uintPtr(4),
 		PostedBy: 1,
 	},

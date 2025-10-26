@@ -121,6 +121,10 @@ async function renderPosts(tag = "") {
         showComments.textContent = `Show Comments (${
             (post.comments || []).length
         })`;
+        if (post.comments.length === 0) {
+            showComments.textContent = "No Comments";
+            showComments.disabled = true;
+        }
         showComments.setAttribute("aria-expanded", "false");
         let commentsVisible = false;
         const commentsContainer = document.createElement("div");

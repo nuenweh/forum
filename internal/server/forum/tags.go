@@ -12,13 +12,13 @@ import (
 func (f *Forum) TagsIndex(w http.ResponseWriter, r *http.Request) {
 	tags, err := models.FetchAll[*models.Tag](f.DB, "")
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = json.NewEncoder(w).Encode(tags)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -27,11 +27,11 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	id, err := strconv.Atoi(postID)
 	if err != nil {
-		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: ID must be integer", http.StatusBadRequest)
 		return
 	}
 	if id < 0 {
-		ErrorHandler(w, "Bad request: ID must be positive", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: ID must be positive", http.StatusBadRequest)
 		return
 	}
 
@@ -39,17 +39,17 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 	err = f.DB.Fetch(&post, "id = ?", postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "400", http.StatusBadRequest)
+		ErrorHandler(w, r, "400", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	tagIDs, err := models.FetchAll[*models.PostTagRelation](f.DB, "where post_id = ?", postID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -58,7 +58,7 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 		tag := models.Tag{}
 		err = f.DB.Fetch(&tag, "id = ?", strconv.Itoa(int(tagID.TagID)))
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		tags = append(tags, &tag)
@@ -66,7 +66,7 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(tags)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 

@@ -58,7 +58,7 @@ func New(db *sql.DB) *Forum {
 		path := strings.TrimPrefix(r.URL.Path, "/static/")
 		path = filepath.Join(staticFilesLocation, path)
 		if path == staticFilesLocation {
-			ErrorHandler(w, "Forbidden", http.StatusForbidden)
+			ErrorHandler(w, r, "Forbidden", http.StatusForbidden)
 			return
 		}
 		staticFilesHandler.ServeHTTP(w, r)

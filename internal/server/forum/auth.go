@@ -21,17 +21,17 @@ import (
 
 func (m *Forum) ShowLoginForm(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
-		ErrorHandler(w, "Not found", http.StatusNotFound)
+		ErrorHandler(w, r, "Not found", http.StatusNotFound)
 		return
 	}
 	if r.Method != http.MethodGet {
-		ErrorHandler(w, "Method not allowed", http.StatusMethodNotAllowed)
+		ErrorHandler(w, r, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
 	data, err := os.Open("html/login.html")
 	if err != nil {
-		ErrorHandler(w, "Internal Server Error: can't open login form file", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal Server Error: can't open login form file", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -42,7 +42,7 @@ func (m *Forum) ShowLoginForm(w http.ResponseWriter, r *http.Request) {
 func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 	var credentials models.User
 	if err := json.NewDecoder(r.Body).Decode(&credentials); err != nil {
-		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: error parsing json", http.StatusBadRequest)
 		return
 	}
 
@@ -50,7 +50,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 	credentials.Email = strings.TrimSpace(credentials.Email)
 
 	if credentials.Name == "" && credentials.Email == "" {
-		ErrorHandler(w, "Bad request: no username provided", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: no username provided", http.StatusBadRequest)
 		return
 	}
 
@@ -63,16 +63,16 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 	var user models.User
 	err := m.DB.Fetch(&user, "name = ? COLLATE NOCASE OR email = ? COLLATE NOCASE", name, name)
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "No such username or email", http.StatusUnauthorized)
+		ErrorHandler(w, r, "No such username or email", http.StatusUnauthorized)
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err, err)
 		return
 	}
 
 	if pwdhash.CheckPassword(user.Password, credentials.Password) != nil {
-		ErrorHandler(w, "Incorrect password", http.StatusUnauthorized)
+		ErrorHandler(w, r, "Incorrect password", http.StatusUnauthorized)
 		return
 	}
 
@@ -82,7 +82,7 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 
 	err = m.DB.UpdateOrCreate(&sesh, "user_id = ?", user.ID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err, err)
 		return
 	}
 
@@ -110,19 +110,19 @@ func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	var credentials models.User
 	if err := json.NewDecoder(r.Body).Decode(&credentials); err != nil {
-		ErrorHandler(w, "Bad request: error parsing json", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: error parsing json", http.StatusBadRequest)
 		return
 	}
 
 	invalidFields := validateCredentials(credentials)
 	if len(invalidFields) > 0 {
-		ErrorHandler(w, strings.Join(invalidFields, ", "), http.StatusBadRequest)
+		ErrorHandler(w, r, strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
 
 	hashed, err := pwdhash.HashPassword(credentials.Password)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err, err)
 		return
 	}
 
@@ -130,17 +130,17 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	_, err = m.DB.Create(&credentials)
 	if err != nil {
 		if sqliteErr, ok := err.(sqlite3.Error); ok && sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique {
-			ErrorHandler(w, "Username or e-mail is already taken", http.StatusConflict)
+			ErrorHandler(w, r, "Username or e-mail is already taken", http.StatusConflict)
 			return
 		}
 
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = m.DB.Fetch(&credentials, `name = ?`, credentials.Name)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -152,7 +152,7 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err = m.DB.Create(&sesh)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -192,24 +192,24 @@ func (m *Forum) Logout(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "You are not logged in", http.StatusUnauthorized)
+		ErrorHandler(w, r, "You are not logged in", http.StatusUnauthorized)
 		return
 	}
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = m.DB.Delete(&sesh, "token = ?", cookie.Value)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "Session cookie is empty", http.StatusUnauthorized)
+		ErrorHandler(w, r, "Session cookie is empty", http.StatusUnauthorized)
 		return
 	}
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -245,7 +245,7 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -253,7 +253,7 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 	var user models.User
 	err = m.DB.Fetch(&user, "id = ?", sesh.UserID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -265,7 +265,7 @@ func (m *Forum) CheckSession(w http.ResponseWriter, r *http.Request) {
 
 	err = json.NewEncoder(w).Encode(userNoPassword)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }

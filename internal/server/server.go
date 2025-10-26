@@ -3,9 +3,12 @@ package server
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"flag"
+	"fmt"
 	"forum/internal/db"
 	"forum/internal/server/forum"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -25,7 +28,7 @@ func Start(address, dbPath string) error {
 
 	_, dbFileErr := os.Stat(dbPath)
 
-	exists := os.IsExist(dbFileErr)
+	exists := !errors.Is(dbFileErr, fs.ErrNotExist)
 
 	if !exists {
 		database, err = db.Create(dbPath, *seed)
@@ -47,6 +50,7 @@ func Start(address, dbPath string) error {
 	*seed = *seed || !exists
 
 	if *seed {
+		fmt.Println("Seeding the database...")
 		err = db.Seed(mux.DB)
 		if err != nil {
 			return err

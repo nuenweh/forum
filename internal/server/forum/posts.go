@@ -41,22 +41,22 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 	if tagName == "" {
 		posts, err = models.FetchAll[*models.Post](m.DB, "WHERE parent_id IS NULL ORDER BY id DESC")
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 	} else if q, ok := queries[tagName]; ok {
 		fmt.Println("Query is in the map")
 		if !auth {
-			ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
+			ErrorHandler(w, r, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
 		rows, err := m.DB.Query(q, userID)
 		if errors.Is(err, sql.ErrNoRows) {
-			ErrorHandler(w, "No posts found", http.StatusNotFound)
+			ErrorHandler(w, r, "No posts found", http.StatusNotFound)
 			return
 		}
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		defer rows.Close()
@@ -65,13 +65,13 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 			var p models.Post
 			ptrs := []any{&p.ID, &p.Title, &p.Body, &p.ParentID, &p.PostedBy, &p.PostedAt}
 			if err := rows.Scan(ptrs...); err != nil {
-				ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+				ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 				return
 			}
 			posts = append(posts, &p)
 		}
 		if err := rows.Err(); err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		fmt.Println("Beginning debug print")
@@ -82,32 +82,32 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 		var tag models.Tag
 		err = m.DB.Fetch(&tag, "name = ?", tagName)
 		if errors.Is(err, sql.ErrNoRows) {
-			ErrorHandler(w, "Tag not found", http.StatusNotFound)
+			ErrorHandler(w, r, "Tag not found", http.StatusNotFound)
 			return
 		}
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		postRelations, err := models.FetchAll[*models.PostTagRelation](m.DB, "where tag_id = ?", tag.ID)
 		if errors.Is(err, sql.ErrNoRows) {
-			ErrorHandler(w, "Tag not found", http.StatusNotFound)
+			ErrorHandler(w, r, "Tag not found", http.StatusNotFound)
 			return
 		}
 
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 		if len(postRelations) == 0 {
-			ErrorHandler(w, "Tag exists but no posts for it yet", http.StatusNotFound)
+			ErrorHandler(w, r, "Tag exists but no posts for it yet", http.StatusNotFound)
 			return
 		}
 		for _, pr := range postRelations {
 			var post models.Post
 			err = m.DB.Fetch(&post, "id = ?", pr.PostID)
 			if err != nil {
-				ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+				ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 				return
 			}
 			posts = append(posts, &post)
@@ -126,7 +126,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 		var user models.User
 		err = m.DB.Fetch(&user, "id = ?", post.PostedBy)
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			fmt.Print("Error while fetching username for post ", post.ID, ": ", err)
 			return
 		}
@@ -149,7 +149,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	err = json.NewEncoder(w).Encode(postsWithUsers)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -157,14 +157,14 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	if postID == "" {
-		ErrorHandler(w, "Not found", http.StatusNotFound)
+		ErrorHandler(w, r, "Not found", http.StatusNotFound)
 		return
 	}
 
 	_, err := strconv.Atoi(postID)
 
 	if err != nil {
-		ErrorHandler(w, "post ID must be a positive integer", http.StatusBadRequest)
+		ErrorHandler(w, r, "post ID must be a positive integer", http.StatusBadRequest)
 		return
 	}
 
@@ -172,18 +172,18 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 
 	err = m.DB.Fetch(&post, "id = ?", postID)
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "Not found", http.StatusNotFound)
+		ErrorHandler(w, r, "Not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	err = json.NewEncoder(w).Encode(post)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -191,26 +191,26 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 	userID, auth := m.CookieToUserID(r)
 	if !auth {
-		ErrorHandler(w, "Unathorized", http.StatusUnauthorized)
+		ErrorHandler(w, r, "Unathorized", http.StatusUnauthorized)
 		return
 	}
 	post := models.Post{}
 	err := json.NewDecoder(r.Body).Decode(&post)
 
 	if err != nil {
-		ErrorHandler(w, "Bad request: invalid json", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: invalid json", http.StatusBadRequest)
 		return
 	}
 
 	post.PostedBy = userID
 	if invalidFields := validatePost(post); len(invalidFields) != 0 {
-		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
 
 	tx, err := m.DB.Begin()
 	if err != nil {
-		ErrorHandler(w, "Internal server error: failed to start transaction", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error: failed to start transaction", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -218,13 +218,13 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 
 	result, err := tx.Exec("INSERT INTO posts (title, body, parent_id, posted_by) VALUES (?, ?, ?, ?)", &post.Title, &post.Body, &post.ParentID, &post.PostedBy)
 	if err != nil {
-		ErrorHandler(w, "Internal server error: failed to insert post", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error: failed to insert post", http.StatusInternalServerError, err)
 		return
 	}
 
 	postID, err := result.LastInsertId()
 	if err != nil {
-		ErrorHandler(w, "Internal server error: failed to get last insert ID", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error: failed to get last insert ID", http.StatusInternalServerError, err)
 		return
 	}
 	post.ID = uint(postID)
@@ -234,30 +234,30 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 		err := tx.QueryRow("SELECT id, name FROM tags WHERE name = ? COLLATE NOCASE", tagName).Scan(&tag.ID, &tag.Name)
 
 		if errors.Is(err, sql.ErrNoRows) {
-			ErrorHandler(w, fmt.Sprintf("No such tag: %s", tagName), http.StatusNotFound)
+			ErrorHandler(w, r, fmt.Sprintf("No such tag: %s", tagName), http.StatusNotFound)
 			return
 		}
 		if err != nil {
-			ErrorHandler(w, "Internal server error: tag lookup failed", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error: tag lookup failed", http.StatusInternalServerError, err)
 			return
 		}
 
 		_, err = tx.Exec("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)", &post.ID, &tag.ID)
 		if err != nil {
-			ErrorHandler(w, "Internal server error: failed to insert post tag mapping", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error: failed to insert post tag mapping", http.StatusInternalServerError, err)
 			return
 		}
 	}
 
 	err = tx.Commit()
 	if err != nil {
-		ErrorHandler(w, "Internal server error: failed to commit transaction", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error: failed to commit transaction", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = json.NewEncoder(w).Encode(post)
 	if err != nil {
-		ErrorHandler(w, "Internal server error: failed to commit transaction", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error: failed to commit transaction", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -267,11 +267,11 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(postID)
 
 	if err != nil {
-		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: ID must be integer", http.StatusBadRequest)
 		return
 	}
 	if id < 0 {
-		ErrorHandler(w, "Bad request: ID must be positive", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: ID must be positive", http.StatusBadRequest)
 		return
 	}
 
@@ -279,17 +279,17 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.Fetch(&post, "id = ?", postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "400", http.StatusBadRequest)
+		ErrorHandler(w, r, "400", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = m.DB.Delete(&post, "id = ?", postID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -300,11 +300,11 @@ func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(postID)
 
 	if err != nil {
-		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: ID must be integer", http.StatusBadRequest)
 		return
 	}
 	if id < 0 {
-		ErrorHandler(w, "Bad request: ID must be positive", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: ID must be positive", http.StatusBadRequest)
 		return
 	}
 
@@ -313,19 +313,19 @@ func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 	err = json.NewDecoder(r.Body).Decode(&post)
 
 	if err != nil {
-		ErrorHandler(w, "Bad request: invalid JSON", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: invalid JSON", http.StatusBadRequest)
 		return
 	}
 
 	if invalidFields := validatePost(post); len(invalidFields) != 0 {
-		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
 		return
 	}
 
 	err = m.DB.UpdateOrCreate(&post, "id = ?", postID)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }

@@ -17,7 +17,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	comments, err := models.FetchAll[*models.PostComment](m.DB, "WHERE parent_id = ?", postID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -32,7 +32,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 		var user models.User
 		err = m.DB.Fetch(&user, "id = ?", comment.PostedBy)
 		if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			fmt.Print("Error while fetching username for post ", comment.ID, ": ", err)
 			return
 		}
@@ -53,7 +53,7 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	err = json.NewEncoder(w).Encode(commentsWithUsers)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -64,7 +64,7 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		fmt.Println("Error parsing post ID:", err)
-		ErrorHandler(w, "Invalid post ID: must be a positive integer", http.StatusBadRequest)
+		ErrorHandler(w, r, "Invalid post ID: must be a positive integer", http.StatusBadRequest)
 		return
 	}
 
@@ -72,15 +72,15 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.Fetch(&parent, "id = ?", postPath)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "Post does not exist", http.StatusNotFound)
+		ErrorHandler(w, r, "Post does not exist", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 	if parent.ParentID != nil {
-		ErrorHandler(w, "Comment parent can't be a comment", http.StatusBadRequest)
+		ErrorHandler(w, r, "Comment parent can't be a comment", http.StatusBadRequest)
 		return
 	}
 
@@ -88,18 +88,18 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	err = json.NewDecoder(r.Body).Decode(&comment)
 
 	if err != nil {
-		ErrorHandler(w, "Bad request: invalid json", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: invalid json", http.StatusBadRequest)
 		return
 	}
 
 	if errs := validateComment(comment); len(errs) != 0 {
-		ErrorHandler(w, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
 		return
 	}
 
 	userID, auth := m.CookieToUserID(r)
 	if !auth {
-		ErrorHandler(w, "Unathorized", http.StatusUnauthorized)
+		ErrorHandler(w, r, "Unathorized", http.StatusUnauthorized)
 		return
 	}
 
@@ -108,12 +108,12 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	comment.ParentID = &parentID
 	comment.ID, err = m.DB.Create(&comment)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 	err = json.NewEncoder(w).Encode(comment.ID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -125,17 +125,17 @@ func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 	err := m.DB.Fetch(&comment, "id = ?", commentID)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "400", http.StatusBadRequest)
+		ErrorHandler(w, r, "400", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	err = m.DB.Delete(&comment, "id = ?", commentID)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -146,12 +146,12 @@ func (m *Forum) CommentUpdate(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(commentPath)
 
 	if err != nil {
-		ErrorHandler(w, "Bad request: comment ID must be integer", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: comment ID must be integer", http.StatusBadRequest)
 		return
 	}
 
 	if id < 0 {
-		ErrorHandler(w, "Bad request: ID must be positive", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: ID must be positive", http.StatusBadRequest)
 		return
 	}
 
@@ -159,24 +159,24 @@ func (m *Forum) CommentUpdate(w http.ResponseWriter, r *http.Request) {
 	err = json.NewDecoder(r.Body).Decode(&comment)
 
 	if err != nil {
-		ErrorHandler(w, "Bad request: invalid JSON", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: invalid JSON", http.StatusBadRequest)
 		return
 	}
 
 	if errs := validateComment(comment); len(errs) > 0 {
-		ErrorHandler(w, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request: "+strings.Join(errs, ", "), http.StatusBadRequest)
 		return
 	}
 
 	if !m.IsCommentOwner(r, commentPath) {
-		ErrorHandler(w, "Forbidden", http.StatusForbidden)
+		ErrorHandler(w, r, "Forbidden", http.StatusForbidden)
 		return
 	}
 
 	err = m.DB.UpdateOrCreate(&comment, "id = ?", commentPath)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 	}
 }
 

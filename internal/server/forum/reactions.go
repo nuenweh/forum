@@ -12,19 +12,19 @@ import (
 func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	userID, auth := m.CookieToUserID(r)
 	if !auth {
-		ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
+		ErrorHandler(w, r, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
 	post := r.PathValue("id")
 	var reaction = models.Reaction{}
 	postID, err := strconv.Atoi(post)
 	if err != nil {
-		ErrorHandler(w, "id must be an integer", http.StatusBadRequest)
+		ErrorHandler(w, r, "id must be an integer", http.StatusBadRequest)
 		return
 	}
 	err = json.NewDecoder(r.Body).Decode(&reaction)
 	if err != nil {
-		ErrorHandler(w, "JSON syntax error", http.StatusBadRequest)
+		ErrorHandler(w, r, "JSON syntax error", http.StatusBadRequest)
 		return
 	}
 
@@ -34,7 +34,7 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	err = m.DB.UpdateOrCreate(&reaction, "post_id = ?", post)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 	json.NewEncoder(w).Encode(nil)
@@ -44,7 +44,7 @@ func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	userID, ok := m.CookieToUserID(r)
 	if !ok {
-		ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
+		ErrorHandler(w, r, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
 
@@ -52,11 +52,11 @@ func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {
 		&models.Reaction{},
 		"post_id = ? AND user_id = ?", postID, userID)
 	if errors.Is(err, sql.ErrNoRows) {
-		ErrorHandler(w, "Reaction not found", http.StatusNotFound)
+		ErrorHandler(w, r, "Reaction not found", http.StatusNotFound)
 		return
 	}
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
@@ -65,19 +65,19 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	_, err := strconv.Atoi(postID)
 	if err != nil {
-		ErrorHandler(w, "Bad request", http.StatusBadRequest)
+		ErrorHandler(w, r, "Bad request", http.StatusBadRequest)
 		return
 	}
 	likes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = ? AND is_dislike = ?", postID, false)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
 	dislikes, err := models.FetchAll[*models.Reaction](m.DB, "WHERE post_id = ? AND is_dislike = ?", postID, true)
 
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 
@@ -91,7 +91,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, sql.ErrNoRows) {
 			dislikePtr = nil
 		} else if err != nil {
-			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
 		}
 	}
@@ -101,7 +101,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	err = json.NewEncoder(w).Encode(reactions)
 	if err != nil {
-		ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
+		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 		return
 	}
 }
