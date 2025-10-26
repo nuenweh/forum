@@ -10,15 +10,19 @@ import (
 	"runtime"
 )
 
-var tpl = template.Must(template.ParseFiles("html/error.html"))
-
 type HTTPError struct {
 	ErrorCode    int
 	ErrorMessage string
 }
 
 func ErrorHandler(w http.ResponseWriter, r *http.Request, msg string, code int, errs ...error) {
-	err := tpl.Execute(w, HTTPError{code, msg})
+	tpl, err := template.ParseFiles("html/error.html")
+	if err != nil {
+		printError(0, msg, err)
+		http.Error(w, msg, http.StatusInternalServerError)
+		return
+	}
+	err = tpl.Execute(w, HTTPError{code, msg})
 	if err != nil {
 		printError(0, msg, err)
 		http.Error(w, msg, http.StatusInternalServerError)

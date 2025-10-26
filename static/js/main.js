@@ -122,7 +122,7 @@ async function renderPosts(tag = "") {
             (post.comments || []).length
         })`;
         if (post.comments.length === 0) {
-            showComments.textContent = "No Comments";
+            showComments.textContent = "Comments";
             showComments.disabled = true;
         }
         showComments.setAttribute("aria-expanded", "false");
@@ -156,7 +156,12 @@ async function renderPosts(tag = "") {
         postDiv.appendChild(commentsContainer);
 
         (post.comments || []).forEach((comment) => {
-            const commentElement = commentDiv(comment.posted_by, comment.body);
+            const commentElement = commentDiv(
+                comment.posted_by,
+                comment.body,
+                comment.id,
+                comment.reactions
+            );
             commentsContainer.appendChild(commentElement);
         });
         container.appendChild(postDiv);
@@ -353,13 +358,19 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
         if (!comment) return;
         try {
             submitButton.disabled = true;
-            await createComment(postID, comment, postID);
+            const commentObj = await createComment(postID, comment, postID);
+            console.log("Created comment:", commentObj);
             submitButton.disabled = false;
             commentInput.value = "";
 
             button.style.display = "inline";
             commentsContainer.appendChild(
-                commentDiv(localStorage.getItem("username"), comment)
+                commentDiv(
+                    localStorage.getItem("username"),
+                    comment,
+                    null,
+                    commentObj.id
+                )
             );
             commentForm.remove();
 
@@ -370,6 +381,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
             } Comments (${count})`;
             showCommentsBtn.setAttribute("aria-expanded", String(isVisible));
 
+            showCommentsBtn.disabled = false;
             if (!isVisible) {
                 showCommentsBtn.click();
             }
@@ -457,6 +469,7 @@ function reactionDiv(reactions, postID) {
                 reactionState = "like";
                 like.classList.add("active-reaction");
             }
+            console.log("Updated reactions:", reactions);
         } catch (err) {
             showWarning("Failed to update reaction: " + (err.message || err));
         } finally {
@@ -524,7 +537,7 @@ async function getPostsJson(tag = "") {
     const posts = await getAllPosts(tag);
     await Promise.all(
         posts.map(async (post) => {
-            post.comments = await getPostComments(post.id);
+            post.comments = await getPostCommentsJson(post.id);
             post.reactions = await getPostReactions(post.id);
             post.tags = (await getPostTags(post.id)).map((tag) => ({
                 id: tag.id,
@@ -533,6 +546,16 @@ async function getPostsJson(tag = "") {
         })
     );
     return posts;
+}
+
+async function getPostCommentsJson(id) {
+    const comments = await getPostComments(id);
+    await Promise.all(
+        comments.map(async (comment) => {
+            comment.reactions = await getPostReactions(comment.id);
+        })
+    );
+    return comments;
 }
 
 function setupAuthButton() {
@@ -661,10 +684,14 @@ function tagsDiv(tags) {
     return container;
 }
 
-function commentDiv(user, body) {
+function commentDiv(user, body, id, reactions) {
     const nameContainer = document.createElement("div");
     const bodyContainer = document.createElement("div");
     const result = document.createElement("div");
+    const reactionsDiv = reactionDiv(
+        reactions || { likes: 0, dislikes: 0, user_disliked: null },
+        id
+    );
     result.className = "comment-item";
     nameContainer.className = "comment-user";
     bodyContainer.className = "comment-body";
@@ -672,5 +699,6 @@ function commentDiv(user, body) {
     bodyContainer.textContent = body || "";
     result.appendChild(nameContainer);
     result.appendChild(bodyContainer);
+    result.appendChild(reactionsDiv);
     return result;
 }

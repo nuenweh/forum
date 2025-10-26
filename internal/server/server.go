@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"flag"
-	"fmt"
 	"forum/internal/db"
 	"forum/internal/server/forum"
 	"io/fs"
@@ -50,7 +49,7 @@ func Start(address, dbPath string) error {
 	*seed = *seed || !exists
 
 	if *seed {
-		fmt.Println("Seeding the database...")
+		log.Println("Seeding the database...")
 		err = db.Seed(mux.DB)
 		if err != nil {
 			return err
@@ -61,6 +60,7 @@ func Start(address, dbPath string) error {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
+	log.Println("Starting the server at", address)
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("server error: %v", err)
