@@ -33,16 +33,16 @@ func New(db *sql.DB) *Forum {
 
 		"GET /api/posts":         m.PostIndex,
 		"GET /api/posts/{id}":    m.PostShow,
-		"POST /api/posts":        m.PostStore,
-		"DELETE /api/posts/{id}": m.PostDestroy,
-		"PUT /api/posts/{id}":    m.PostUpdate,
+		"POST /api/posts":        m.Auth(m.PostStore),
+		"DELETE /api/posts/{id}": m.PostOwner(m.PostDestroy),
+		"PUT /api/posts/{id}":    m.PostOwner(m.PostUpdate),
 
 		"GET /api/posts/{id}/comments":  m.CommentIndex,
-		"POST /api/posts/{id}/comments": m.CommentStore,
+		"POST /api/posts/{id}/comments": m.Auth(m.CommentStore),
 
 		"GET /api/posts/{id}/reactions":    m.ReactionIndex,
-		"POST /api/posts/{id}/reactions":   m.ReactionStore,
-		"DELETE /api/posts/{id}/reactions": m.ReactionDestroy,
+		"POST /api/posts/{id}/reactions":   m.Auth(m.ReactionStore),
+		"DELETE /api/posts/{id}/reactions": m.Auth(m.ReactionDestroy),
 
 		"GET /api/tags":            m.TagsIndex,
 		"GET /api/posts/{id}/tags": m.PostTagsIndex,

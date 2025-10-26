@@ -97,7 +97,7 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID, auth := m.IsAuthorized(r)
+	userID, auth := m.CookieToUserID(r)
 	if !auth {
 		ErrorHandler(w, "Unathorized", http.StatusUnauthorized)
 		return
@@ -120,11 +120,6 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 
 func (m *Forum) CommentDestroy(w http.ResponseWriter, r *http.Request) {
 	commentID := r.PathValue("id")
-
-	if !m.IsPostOwner(r, commentID) {
-		ErrorHandler(w, "Forbidden", http.StatusForbidden)
-		return
-	}
 
 	comment := models.PostComment{}
 	err := m.DB.Fetch(&comment, "id = ?", commentID)

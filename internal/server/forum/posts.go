@@ -12,36 +12,31 @@ import (
 	"time"
 )
 
-func (m *Forum) PostCreate(w http.ResponseWriter, r *http.Request) {
-}
-
-func (m *Forum) PostEdit(w http.ResponseWriter, r *http.Request) {
-}
-
-func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
-	tagName := r.URL.Query().Get("tag")
-	var posts []*models.Post
-	var err error
-
-	userID, auth := m.IsAuthorized(r)
-
-	tagName = strings.ToLower(tagName)
-
-	queries := map[string]string{
-		"my": `SELECT * FROM posts WHERE parent_id IS NULL AND posted_by = ? ORDER BY id DESC`,
-		"liked": `
+var queries = map[string]string{
+	"my": `SELECT * FROM posts WHERE parent_id IS NULL AND posted_by = ? ORDER BY id DESC`,
+	"liked": `
 			SELECT posts.*
 			FROM posts
 			JOIN post_reactions ON posts.id = post_reactions.post_id
 			WHERE post_reactions.user_id = ? AND post_reactions.is_dislike = 0 AND posts.parent_id IS NULL
 			ORDER BY id DESC`,
-		"disliked": `
+	"disliked": `
 			SELECT posts.*
 			FROM posts
 			JOIN post_reactions ON posts.id = post_reactions.post_id
 			WHERE post_reactions.user_id = ? AND post_reactions.is_dislike = 1 AND posts.parent_id IS NULL
 			ORDER BY id DESC`,
-	}
+}
+
+func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
+	tagName := r.URL.Query().Get("tag")
+
+	var posts []*models.Post
+	var err error
+
+	userID, auth := m.CookieToUserID(r)
+
+	tagName = strings.TrimSpace(strings.ToLower(tagName))
 
 	if tagName == "" {
 		posts, err = models.FetchAll[*models.Post](m.DB, "WHERE parent_id IS NULL ORDER BY id DESC")
@@ -99,6 +94,7 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 			ErrorHandler(w, "Tag not found", http.StatusNotFound)
 			return
 		}
+
 		if err != nil {
 			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
@@ -193,7 +189,7 @@ func (m *Forum) PostShow(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
-	userID, auth := m.IsAuthorized(r)
+	userID, auth := m.CookieToUserID(r)
 	if !auth {
 		ErrorHandler(w, "Unathorized", http.StatusUnauthorized)
 		return
@@ -279,11 +275,6 @@ func (m *Forum) PostDestroy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !m.IsPostOwner(r, postID) {
-		ErrorHandler(w, "Forbidden", http.StatusForbidden)
-		return
-	}
-
 	post := models.Post{}
 	err = m.DB.Fetch(&post, "id = ?", postID)
 
@@ -328,11 +319,6 @@ func (m *Forum) PostUpdate(w http.ResponseWriter, r *http.Request) {
 
 	if invalidFields := validatePost(post); len(invalidFields) != 0 {
 		ErrorHandler(w, "Bad request: "+strings.Join(invalidFields, ", "), http.StatusBadRequest)
-		return
-	}
-
-	if !m.IsPostOwner(r, postID) {
-		ErrorHandler(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 

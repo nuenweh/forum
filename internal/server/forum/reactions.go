@@ -10,7 +10,7 @@ import (
 )
 
 func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
-	userID, auth := m.IsAuthorized(r)
+	userID, auth := m.CookieToUserID(r)
 	if !auth {
 		ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -42,7 +42,7 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 
 func (m *Forum) ReactionDestroy(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
-	userID, ok := m.IsAuthorized(r)
+	userID, ok := m.CookieToUserID(r)
 	if !ok {
 		ErrorHandler(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -81,7 +81,7 @@ func (m *Forum) ReactionIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, ok := m.IsAuthorized(r)
+	user, ok := m.CookieToUserID(r)
 	reaction := models.Reaction{}
 	dislikePtr := &reaction.IsDislike
 	if !ok {
