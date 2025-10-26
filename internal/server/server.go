@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"flag"
 	"forum/internal/db"
 	"forum/internal/server/forum"
@@ -17,7 +18,21 @@ func Start(address, dbPath string) error {
 	seed := flag.Bool("seed", false, "use for seeding the database")
 	flag.Parse()
 
-	database, err := db.Create(dbPath, *seed)
+	var (
+		database *sql.DB
+		err      error
+	)
+
+	_, dbFileErr := os.Stat(dbPath)
+
+	exists := os.IsExist(dbFileErr)
+
+	if !exists {
+		database, err = db.Create(dbPath, *seed)
+	} else {
+		database, err = sql.Open("sqlite3", dbPath)
+	}
+
 	if err != nil {
 		return err
 	}
@@ -28,6 +43,8 @@ func Start(address, dbPath string) error {
 		Addr:    address,
 		Handler: mux,
 	}
+
+	*seed = *seed || !exists
 
 	if *seed {
 		err = db.Seed(mux.DB)

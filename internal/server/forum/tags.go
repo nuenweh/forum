@@ -26,7 +26,6 @@ func (f *Forum) TagsIndex(w http.ResponseWriter, r *http.Request) {
 func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 	postID := r.PathValue("id")
 	id, err := strconv.Atoi(postID)
-
 	if err != nil {
 		ErrorHandler(w, "Bad request: ID must be integer", http.StatusBadRequest)
 		return
@@ -37,7 +36,7 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post := models.Post{}
-	err = f.DB.Fetch(&post, "id = "+postID)
+	err = f.DB.Fetch(&post, "id = ?", postID)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		ErrorHandler(w, "400", http.StatusBadRequest)
@@ -57,7 +56,7 @@ func (f *Forum) PostTagsIndex(w http.ResponseWriter, r *http.Request) {
 	tags := make([]*models.Tag, 0, len(tagIDs))
 	for _, tagID := range tagIDs {
 		tag := models.Tag{}
-		err = f.DB.Fetch(&tag, "id = "+strconv.Itoa(int(tagID.TagID)))
+		err = f.DB.Fetch(&tag, "id = ?", strconv.Itoa(int(tagID.TagID)))
 		if err != nil {
 			ErrorHandler(w, "Internal server error", http.StatusInternalServerError, err)
 			return
