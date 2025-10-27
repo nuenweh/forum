@@ -40,6 +40,27 @@ func (m *Forum) Auth(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+func (m *Forum) NoAuth(handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie("sessionid")
+		if err != nil {
+			return
+		}
+
+		sesh := models.Session{}
+		err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
+		if errors.Is(err, sql.ErrNoRows) {
+			handler(w, r)
+			return
+		}
+		if err != nil {
+			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+	}
+}
+
 func (m *Forum) CookieToUserID(r *http.Request) (user uint, ok bool) {
 	cookie, err := r.Cookie("sessionid")
 	if err != nil {

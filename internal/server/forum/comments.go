@@ -185,7 +185,7 @@ func validateComment(c models.PostComment) []string {
 	if c.Body == "" {
 		result = append(result, "comment body cannot be empty")
 	}
-	if utf8.RuneCountInString(c.Body) > 2000 {
+	if utf8.RuneCountInString(c.Body) > maxPostBodyLength {
 		result = append(result, "comment cannot be more than 2000 characters long")
 	}
 	return result

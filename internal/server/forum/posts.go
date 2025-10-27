@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var queries = map[string]string{
@@ -45,7 +46,6 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else if q, ok := queries[tagName]; ok {
-		fmt.Println("Query is in the map")
 		if !auth {
 			ErrorHandler(w, r, "Unauthorized", http.StatusUnauthorized)
 			return
@@ -73,10 +73,6 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Err(); err != nil {
 			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
 			return
-		}
-		fmt.Println("Beginning debug print")
-		for _, p := range posts {
-			fmt.Printf("%#v\n", *p)
 		}
 	} else {
 		var tag models.Tag
@@ -127,7 +123,6 @@ func (m *Forum) PostIndex(w http.ResponseWriter, r *http.Request) {
 		err = m.DB.Fetch(&user, "id = ?", post.PostedBy)
 		if err != nil {
 			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
-			fmt.Print("Error while fetching username for post ", post.ID, ": ", err)
 			return
 		}
 
@@ -335,8 +330,8 @@ func validatePost(p models.Post) []string {
 
 	if p.Title == "" {
 		errs = append(errs, "title cannot be empty")
-	} else if len(p.Title) > 128 {
-		errs = append(errs, "title must be 128 characters or fewer")
+	} else if utf8.RuneCountInString(p.Title) > maxPostTitleLength {
+		errs = append(errs, fmt.Sprintln("title must be", maxPostTitleLength, "characters or fewer"))
 	}
 
 	if p.PostedBy <= 0 {
@@ -345,8 +340,8 @@ func validatePost(p models.Post) []string {
 
 	if p.Body == "" {
 		errs = append(errs, "body cannot be empty")
-	} else if len(p.Body) > 2000 {
-		errs = append(errs, "body must be 2000 characters or fewer")
+	} else if utf8.RuneCountInString(p.Body) > maxPostBodyLength {
+		errs = append(errs, fmt.Sprintln("body must be", maxPostBodyLength, "characters or fewer"))
 	}
 
 loop:
@@ -360,3 +355,6 @@ loop:
 
 	return errs
 }
+
+const maxPostTitleLength = 64
+const maxPostBodyLength = 512

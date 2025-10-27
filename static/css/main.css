@@ -175,7 +175,6 @@ body {
 
 /* Warning Container (Replaced inline style) */
 .warning-container {
-    display: none; /* Controlled by JS's 'hidden' class toggle */
     padding: var(--spacing-sm);
     margin-bottom: var(--spacing-sm);
     background: var(--warning-bg);

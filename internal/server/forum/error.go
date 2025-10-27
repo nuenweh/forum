@@ -16,6 +16,7 @@ type HTTPError struct {
 }
 
 func ErrorHandler(w http.ResponseWriter, r *http.Request, msg string, code int, errs ...error) {
+	w.WriteHeader(code)
 	tpl, err := template.ParseFiles("html/error.html")
 	if err != nil {
 		printError(0, msg, err)

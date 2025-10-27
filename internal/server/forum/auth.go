@@ -9,35 +9,14 @@ import (
 	"fmt"
 	"forum/internal/models"
 	"forum/internal/pwdhash"
-	"io"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mattn/go-sqlite3"
 )
-
-func (m *Forum) ShowLoginForm(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		ErrorHandler(w, r, "Not found", http.StatusNotFound)
-		return
-	}
-	if r.Method != http.MethodGet {
-		ErrorHandler(w, r, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	data, err := os.Open("html/login.html")
-	if err != nil {
-		ErrorHandler(w, r, "Internal Server Error: can't open login form file", http.StatusInternalServerError, err)
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	io.Copy(w, data)
-}
 
 func (m *Forum) Login(w http.ResponseWriter, r *http.Request) {
 	var credentials models.User
@@ -291,8 +270,10 @@ func validateCredentials(creds models.User) []string {
 
 	if creds.Name == "" {
 		errs = append(errs, "no username provided")
-	} else if len(creds.Name) > 32 {
-		errs = append(errs, "username must be under 32 characters")
+	} else if utf8.RuneCountInString(creds.Name) > maxUserNameLength {
+		errs = append(
+			errs,
+			fmt.Sprint("username must be under", maxUserNameLength, " characters"))
 	}
 
 	if creds.Password == "" {
@@ -309,3 +290,5 @@ type userWithoutPassword struct {
 	Email  string `json:"email"`
 	UserID uint   `json:"user_id"`
 }
+
+const maxUserNameLength = 16

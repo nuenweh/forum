@@ -23,12 +23,12 @@ func New(db *sql.DB) *Forum {
 	patternFunctions := map[string]http.HandlerFunc{
 		"GET /": ServeHome,
 
-		"GET /login":       ServeHTML("login.html"),
+		"GET /login":       m.NoAuth(ServeHTML("login.html")),
 		"POST /login":      m.Login,
 		"DELETE /login":    m.Logout,
 		"GET /api/session": m.CheckSession,
 
-		"GET /register":  ServeHTML("register.html"),
+		"GET /register":  m.NoAuth(ServeHTML("register.html")),
 		"POST /register": m.Register,
 
 		"GET /api/posts":         m.PostIndex,

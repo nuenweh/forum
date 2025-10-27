@@ -14,6 +14,8 @@ import {
 
 const postContainerID = "post-container";
 const tagContainerID = "category-select";
+const maxPostTitleLength = 64;
+const maxPostBodyLength = 512;
 
 async function logout() {
     const options = {
@@ -122,7 +124,7 @@ async function renderPosts(tag = "") {
             (post.comments || []).length
         })`;
         if (post.comments.length === 0) {
-            showComments.textContent = "Comments";
+            showComments.textContent = "No comments yet";
             showComments.disabled = true;
         }
         showComments.setAttribute("aria-expanded", "false");
@@ -280,6 +282,20 @@ function setupCreatePostUI() {
                 return;
             }
 
+            if (title.length > maxPostTitleLength) {
+                showWarning(
+                    `Title exceeds maximum length of ${maxPostTitleLength} characters.`
+                );
+                return;
+            }
+
+            if (body.length > maxPostBodyLength) {
+                showWarning(
+                    `Body exceeds maximum length of ${maxPostBodyLength} characters.`
+                );
+                return;
+            }
+
             // Get selected tags
             const selectedTags = Array.from(
                 form.querySelectorAll('input[name="post-tags"]:checked')
@@ -287,6 +303,7 @@ function setupCreatePostUI() {
 
             try {
                 await createPost(title, body, selectedTags);
+                console.log("Post created successfully");
                 form.reset();
                 if (expandedSection) expandedSection.classList.add("hidden");
                 if (quickInput) {
@@ -297,6 +314,7 @@ function setupCreatePostUI() {
                 const tag = getSelectedTag();
                 renderAndHandle(() => renderPosts(tag), postContainerID);
             } catch (err) {
+                console.log("Failed to create post:", err);
                 showWarning("Failed to create post: " + (err.message || err));
             }
         };
@@ -337,6 +355,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
 
     const commentForm = document.createElement("form");
     commentForm.className = "comment-form";
+    commentForm.name = "leave-comment-form";
     commentForm.innerHTML = `
         <textarea placeholder="Your comment" required class="form-textarea"></textarea>
         <button type="submit" class="btn btn-success">Submit</button>
@@ -356,6 +375,12 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
         e.preventDefault();
         const comment = commentInput.value.trim();
         if (!comment) return;
+        if (comment.length > maxPostBodyLength) {
+            showWarning(
+                `Comment exceeds maximum length of ${maxPostBodyLength} characters.`
+            );
+            return;
+        }
         try {
             submitButton.disabled = true;
             const commentObj = await createComment(postID, comment, postID);
@@ -613,9 +638,6 @@ function showWarning(msg) {
     if (container && messageSpan) {
         messageSpan.textContent = msg;
         container.classList.remove("hidden");
-        setTimeout(() => {
-            container.classList.add("hidden");
-        }, 5000);
     }
 }
 
