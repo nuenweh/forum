@@ -98,11 +98,16 @@ async function renderPosts(tag = "") {
         const title = document.createElement("h2");
         title.className = "post-title";
         title.textContent = post.title;
+
+        const authorDiv = document.createElement("div");
+        authorDiv.className = "post-author";
+        authorDiv.textContent = `Posted by ${post.posted_by || "Anonymous"}`;
+
         const body = document.createElement("p");
         body.className = "post-body";
         body.textContent = post.body;
 
-        postDiv.append(title, body);
+        postDiv.append(title, authorDiv, body);
 
         const reactionsDiv = reactionDiv(
             post.reactions || { likes: 0, dislikes: 0, user_disliked: null },
