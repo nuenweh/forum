@@ -135,10 +135,6 @@ func (m *Forum) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Println("user successfully registered:", credentials.Name)
-	fmt.Println("session expires at:", sesh.ExpiresAt.UTC())
-	fmt.Println()
-
 	w.Header().Set("Content-Type", "application/json")
 
 	http.SetCookie(w, &http.Cookie{

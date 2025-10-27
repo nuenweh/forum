@@ -11,7 +11,7 @@ func ServeHTML(filename string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		f, err := os.Open(path.Join("html", filename))
 		if err != nil {
-			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
+			ErrorHandler(w, r, "Resource not found", http.StatusNotFound, err)
 			return
 		}
 		defer f.Close()

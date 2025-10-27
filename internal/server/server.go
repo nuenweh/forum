@@ -29,7 +29,9 @@ func Start(address, dbPath string) error {
 
 	exists := !errors.Is(dbFileErr, fs.ErrNotExist)
 
-	if !exists {
+	*seed = *seed || !exists
+
+	if *seed {
 		database, err = db.Create(dbPath, *seed)
 	} else {
 		database, err = sql.Open("sqlite3", dbPath)
@@ -45,8 +47,6 @@ func Start(address, dbPath string) error {
 		Addr:    address,
 		Handler: mux,
 	}
-
-	*seed = *seed || !exists
 
 	if *seed {
 		log.Println("Seeding the database...")

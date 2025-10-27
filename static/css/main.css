@@ -189,7 +189,104 @@ body {
 
 /*
 ====================================
-3. BUTTONS (Generic Styles)
+3. AUTH FORMS
+====================================
+*/
+.auth-form-container {
+    width: 100%;
+    max-width: 420px;
+    margin: var(--spacing-xl) auto;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: var(--spacing-lg);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+        0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
+}
+
+.auth-form h2 {
+    color: var(--text-color);
+    font-size: 1.5rem;
+    margin-bottom: var(--spacing-md);
+    text-align: center;
+}
+
+.auth-form label {
+    display: block;
+    color: var(--text-color);
+    font-weight: 500;
+    margin-bottom: var(--spacing-xs);
+}
+
+.auth-form input {
+    width: 100%;
+    padding: var(--spacing-sm) var(--spacing-md);
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--card-background);
+    color: var(--text-color);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+}
+
+.auth-form input:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+    outline: none;
+    transform: translateY(-1px);
+}
+
+.auth-form input::placeholder {
+    color: var(--light-text);
+}
+
+.auth-form .form-group {
+    margin-bottom: var(--spacing-md);
+}
+
+.auth-form button[type="submit"] {
+    width: 100%;
+    padding: var(--spacing-sm) var(--spacing-md);
+    border: none;
+    border-radius: 6px;
+    background: var(--primary-color);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.auth-form button[type="submit"]:hover {
+    background-color: #2563eb;
+    transform: translateY(-1px);
+}
+
+.auth-form button[type="submit"]:active {
+    transform: translateY(0);
+}
+
+.auth-form .error,
+.auth-form .message {
+    color: #ef4444;
+    font-size: 0.875rem;
+    margin-top: var(--spacing-xs);
+}
+
+@media (max-width: 480px) {
+    .auth-form-container {
+        margin: var(--spacing-md);
+        padding: var(--spacing-md);
+    }
+}
+
+/*
+====================================
+4. BUTTONS (Generic Styles)
 ====================================
 */
 .btn {

@@ -16,20 +16,25 @@ type HTTPError struct {
 }
 
 func ErrorHandler(w http.ResponseWriter, r *http.Request, msg string, code int, errs ...error) {
+	if code != 404 && code < 500 {
+		http.Error(w, msg, code)
+		return
+	}
 	w.WriteHeader(code)
 	tpl, err := template.ParseFiles("html/error.html")
 	if err != nil {
 		printError(0, msg, err)
-		http.Error(w, msg, http.StatusInternalServerError)
+		http.Error(w, msg, code)
 		return
 	}
 	err = tpl.Execute(w, HTTPError{code, msg})
 	if err != nil {
+
 		printError(0, msg, err)
-		http.Error(w, msg, http.StatusInternalServerError)
+		http.Error(w, msg, code)
 		return
 	}
-	if code < 500 {
+	if len(errs) == 0 {
 		return
 	}
 
