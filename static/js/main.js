@@ -101,7 +101,9 @@ async function renderPosts(tag = "") {
 
         const authorDiv = document.createElement("div");
         authorDiv.className = "post-author";
-        authorDiv.textContent = `Posted by ${post.posted_by || "Anonymous"}`;
+        authorDiv.textContent = `Posted by ${
+            post.posted_by || "Anonymous"
+        } at ${new Date(post.posted_at).toLocaleString()}`;
 
         const body = document.createElement("p");
         body.className = "post-body";
@@ -273,6 +275,11 @@ function setupCreatePostUI() {
     loadTags();
 
     if (form) {
+        // Add warning div to form
+        const warningDiv = document.createElement("div");
+        warningDiv.className = "create-post-warning hidden";
+        form.insertBefore(warningDiv, form.firstChild);
+
         form.onsubmit = async (e) => {
             e.preventDefault();
             const title = form
@@ -282,21 +289,22 @@ function setupCreatePostUI() {
                 .querySelector('textarea[name="body"]')
                 .value.trim();
             if (!title || !body) {
-                console.log("title or body missing");
-                showWarning("Title and body are required.");
+                showWarning("Title and body are required.", "post");
                 return;
             }
 
             if (title.length > maxPostTitleLength) {
                 showWarning(
-                    `Title exceeds maximum length of ${maxPostTitleLength} characters.`
+                    `Title exceeds maximum length of ${maxPostTitleLength} characters.`,
+                    "post"
                 );
                 return;
             }
 
             if (body.length > maxPostBodyLength) {
                 showWarning(
-                    `Body exceeds maximum length of ${maxPostBodyLength} characters.`
+                    `Body exceeds maximum length of ${maxPostBodyLength} characters.`,
+                    "post"
                 );
                 return;
             }
@@ -305,6 +313,14 @@ function setupCreatePostUI() {
             const selectedTags = Array.from(
                 form.querySelectorAll('input[name="post-tags"]:checked')
             ).map((input) => input.value);
+
+            if (selectedTags.length === 0) {
+                showWarning(
+                    "Please select at least one category for your post.",
+                    "post"
+                );
+                return;
+            }
 
             try {
                 await createPost(title, body, selectedTags);
@@ -320,7 +336,10 @@ function setupCreatePostUI() {
                 renderAndHandle(() => renderPosts(tag), postContainerID);
             } catch (err) {
                 console.log("Failed to create post:", err);
-                showWarning("Failed to create post: " + (err.message || err));
+                showWarning(
+                    "Failed to create post: " + (err.message || err),
+                    "post"
+                );
             }
         };
     }
@@ -378,11 +397,13 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
 
     commentForm.onsubmit = async (e) => {
         e.preventDefault();
+        commentForm.classList.add("showing-warning");
         const comment = commentInput.value.trim();
         if (!comment) return;
         if (comment.length > maxPostBodyLength) {
             showWarning(
-                `Comment exceeds maximum length of ${maxPostBodyLength} characters.`
+                `Comment exceeds maximum length of ${maxPostBodyLength} characters.`,
+                "comment"
             );
             return;
         }
@@ -417,8 +438,12 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
             }
         } catch (err) {
             submitButton.disabled = false;
-            showWarning("Failed to submit comment: " + (err.message || err));
+            showWarning(
+                "Failed to submit comment: " + (err.message || err),
+                "comment"
+            );
         }
+        commentForm.classList.remove("showing-warning");
     };
     button.onclick = () => {
         button.style.display = "none";
@@ -637,7 +662,36 @@ function isLoggedIn() {
     return Boolean(localStorage.getItem("username"));
 }
 
-function showWarning(msg) {
+function showWarning(msg, type = "general") {
+    if (type === "post") {
+        const warningDiv = document.querySelector(".create-post-warning");
+        if (warningDiv) {
+            warningDiv.textContent = msg;
+            warningDiv.classList.remove("hidden");
+            setTimeout(() => warningDiv.classList.add("hidden"), 5000);
+            return;
+        }
+    }
+    if (type === "comment") {
+        const activeCommentForm = document.querySelector(
+            ".comment-form.showing-warning"
+        );
+        if (activeCommentForm) {
+            let warningDiv =
+                activeCommentForm.querySelector(".comment-warning");
+            if (!warningDiv) {
+                warningDiv = document.createElement("div");
+                warningDiv.className = "comment-warning";
+                activeCommentForm.appendChild(warningDiv);
+            }
+            warningDiv.textContent = msg;
+            warningDiv.classList.remove("hidden");
+            setTimeout(() => warningDiv.classList.add("hidden"), 5000);
+            return;
+        }
+    }
+
+    // Fall back to general warning for other cases
     const container = document.getElementById("warning-container");
     const messageSpan = document.getElementById("warning-message");
     if (container && messageSpan) {
@@ -648,11 +702,9 @@ function showWarning(msg) {
 
 (async function initUI() {
     if (isLoggedIn()) {
-        console.log("Verifying session with server...");
         try {
             const session = await getSession();
             if (session != null) {
-                console.log("Session is valid:", session);
                 localStorage.setItem("username", session.name);
                 localStorage.setItem("email", session.email);
                 localStorage.setItem("userID", session.user_id);

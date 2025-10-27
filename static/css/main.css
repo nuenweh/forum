@@ -701,3 +701,18 @@ body {
     /* color: var(--primary-color); */
     font-weight: 600;
 }
+
+.create-post-warning,
+.comment-warning {
+    color: #dc3545;
+    margin: 10px 0;
+    padding: 8px;
+    background-color: #fff;
+    border-left: 4px solid #dc3545;
+    display: none;
+}
+
+.create-post-warning:not(.hidden),
+.comment-warning:not(.hidden) {
+    display: block;
+}

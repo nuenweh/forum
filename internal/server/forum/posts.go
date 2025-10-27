@@ -344,6 +344,10 @@ func validatePost(p models.Post) []string {
 		errs = append(errs, fmt.Sprintln("body must be", maxPostBodyLength, "characters or fewer"))
 	}
 
+	if len(p.Tags) == 0 {
+		errs = append(errs, "you must choose at least one tag")
+	}
+
 loop:
 	for _, tag := range p.Tags {
 		switch tag {
