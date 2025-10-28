@@ -31,7 +31,7 @@ func (m *Forum) ReactionStore(w http.ResponseWriter, r *http.Request) {
 	reaction.UserID = uint(userID)
 	reaction.PostID = uint(postID)
 
-	err = m.DB.UpdateOrCreate(&reaction, "post_id = ?", post)
+	err = m.DB.UpdateOrCreate(&reaction, "user_id = ? AND post_id = ?", userID, post)
 
 	if err != nil {
 		ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)

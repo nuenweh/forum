@@ -360,5 +360,5 @@ loop:
 	return errs
 }
 
-const maxPostTitleLength = 64
-const maxPostBodyLength = 512
+const maxPostTitleLength = 128
+const maxPostBodyLength = 2048

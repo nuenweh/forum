@@ -3,7 +3,6 @@ package forum
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"forum/internal/models"
 	"log"
 	"net/http"
@@ -50,7 +49,6 @@ func (m *Forum) NoAuth(handler http.HandlerFunc) http.HandlerFunc {
 		}
 		sesh := models.Session{}
 		err = m.DB.Fetch(&sesh, "token = ?", cookie.Value)
-		fmt.Println(sesh, err)
 		if errors.Is(err, sql.ErrNoRows) {
 			handler(w, r)
 			return
@@ -59,7 +57,6 @@ func (m *Forum) NoAuth(handler http.HandlerFunc) http.HandlerFunc {
 			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError)
 			return
 		}
-		fmt.Println("redirecting", sesh)
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	}
 }

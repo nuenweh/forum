@@ -14,8 +14,8 @@ import {
 
 const postContainerID = "post-container";
 const tagContainerID = "category-select";
-const maxPostTitleLength = 64;
-const maxPostBodyLength = 512;
+const maxPostTitleLength = 128;
+const maxPostBodyLength = 2048;
 
 async function logout() {
     const options = {
@@ -89,7 +89,50 @@ async function renderPosts(tag = "") {
     const container = document.getElementById(postContainerID);
     container.innerHTML = "";
 
-    const posts = await getPostsJson(tag);
+    let posts;
+    try {
+        posts = await getPostsJson(tag);
+    } catch (err) {
+        console.error("Failed to fetch posts:", err);
+        const emptyContainer = document.createElement("div");
+        emptyContainer.className = "empty-posts-container";
+
+        const message = document.createElement("p");
+        message.className = "empty-posts-message";
+        message.textContent =
+            "There are no posts in this category yet. Be the first to create one!";
+
+        const catImage = document.createElement("img");
+        catImage.src = "https://http.cat/404.jpg";
+        catImage.alt = "404 Cat";
+        catImage.className = "empty-posts-image";
+
+        emptyContainer.appendChild(message);
+        emptyContainer.appendChild(catImage);
+        container.appendChild(emptyContainer);
+        return;
+    }
+
+    if (!posts || posts.length === 0) {
+        console.log("No posts to display.");
+        const emptyContainer = document.createElement("div");
+        emptyContainer.className = "empty-posts-container";
+
+        const message = document.createElement("p");
+        message.className = "empty-posts-message";
+        message.textContent =
+            "There are no posts in this category yet. Be the first to create one!";
+
+        const catImage = document.createElement("img");
+        catImage.src = "https://http.cat/404.jpg";
+        catImage.alt = "404 Cat";
+        catImage.className = "empty-posts-image";
+
+        emptyContainer.appendChild(message);
+        emptyContainer.appendChild(catImage);
+        container.appendChild(emptyContainer);
+        return;
+    }
 
     posts.forEach((post) => {
         const postDiv = document.createElement("div");
@@ -186,7 +229,6 @@ function getSelectedTag() {
 
 function setupCreatePostUI() {
     const container = document.getElementById("create-post-container");
-    const categoryToggle = document.getElementById("toggle-categories");
     if (!container) return;
 
     const form = document.getElementById("create-post-form");
@@ -342,25 +384,6 @@ function setupCreatePostUI() {
                 );
             }
         };
-    }
-
-    if (categoryToggle) {
-        const el = document.getElementById("category-select");
-        categoryToggle.onclick = () => {
-            const isHidden = el.classList.contains("hidden");
-            if (isHidden) {
-                el.classList.remove("hidden");
-            } else {
-                el.classList.add("hidden");
-            }
-            categoryToggle.textContent = isHidden
-                ? "Hide categories"
-                : "Show categories";
-        };
-
-        if (el.classList.contains("hidden")) {
-            categoryToggle.textContent = "Show categories";
-        }
     }
 }
 

@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"forum/internal/models"
 	"net/http"
 	"strconv"
@@ -33,7 +32,6 @@ func (m *Forum) CommentIndex(w http.ResponseWriter, r *http.Request) {
 		err = m.DB.Fetch(&user, "id = ?", comment.PostedBy)
 		if err != nil {
 			ErrorHandler(w, r, "Internal server error", http.StatusInternalServerError, err)
-			fmt.Print("Error while fetching username for post ", comment.ID, ": ", err)
 			return
 		}
 
@@ -63,7 +61,6 @@ func (m *Forum) CommentStore(w http.ResponseWriter, r *http.Request) {
 	postID, err := strconv.ParseUint(postPath, 0, 0)
 
 	if err != nil {
-		fmt.Println("Error parsing post ID:", err)
 		ErrorHandler(w, r, "Invalid post ID: must be a positive integer", http.StatusBadRequest)
 		return
 	}
