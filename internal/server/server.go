@@ -33,7 +33,7 @@ func Start(address, dbPath string) error {
 
 	*seed = *seed || !exists
 
-	if *seed {
+	if *seed && exists {
 		err = os.Remove(dbPath)
 		if err != nil {
 			return fmt.Errorf("couldn't drop database: %w", err)

@@ -35,12 +35,16 @@ function capitalizeFirstLetter(val) {
 }
 
 async function renderTags() {
-    const tags = [
-        { id: -1, name: "my" },
-        { id: -1, name: "liked" },
-        { id: -1, name: "disliked" },
-        ...(await getTags()),
-    ].map((tag) => ({
+    let tags = await getTags();
+    if (isLoggedIn()) {
+        tags = [
+            { id: -1, name: "my" },
+            { id: -1, name: "liked" },
+            { id: -1, name: "disliked" },
+            ...tags,
+        ];
+    }
+    tags = tags.map((tag) => ({
         id: tag.id,
         name: capitalizeFirstLetter(tag.name),
     }));
@@ -97,6 +101,7 @@ async function renderPosts(tag = "") {
         console.error("Failed to fetch posts:", err);
         if (err.status != 404) {
             showWarning(`Failed to load posts: ${err.message || err}`, "post");
+            return;
         }
         const emptyContainer = document.createElement("div");
         emptyContainer.className =

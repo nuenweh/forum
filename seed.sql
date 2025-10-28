@@ -1,10 +1,3 @@
--- INSERT INTO "table" VALUES('CREATE TABLE sqlite_sequence(name,seq)');
--- INSERT INTO "table" VALUES(replace('CREATE TABLE users ( id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,\n			name text NOT NULL UNIQUE COLLATE NOCASE,\n			email text NOT NULL UNIQUE COLLATE NOCASE,\n			password text NOT NULL )','\n',char(10)));
--- INSERT INTO "table" VALUES(replace('CREATE TABLE posts ( id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,\n			title text,\n			body text,\n			parent_id INTEGER,\n			posted_by INTEGER NOT NULL,\n			posted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,\n			FOREIGN KEY (posted_by) REFERENCES users(id) ON DELETE CASCADE )','\n',char(10)));
--- INSERT INTO "table" VALUES(replace('CREATE TABLE post_reactions ( user_id INTEGER NOT NULL,\n			post_id INTEGER NOT NULL,\n			is_dislike    BOOLEAN NOT NULL,\n			PRIMARY KEY (user_id, post_id),\n			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,\n			FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE )','\n',char(10)));
--- INSERT INTO "table" VALUES(replace('CREATE TABLE tags ( id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,\n			name text NOT NULL UNIQUE COLLATE NOCASE )','\n',char(10)));
--- INSERT INTO "table" VALUES(replace('CREATE TABLE post_tags ( post_id INTEGER NOT NULL,\n			tag_id INTEGER NOT NULL,\n			PRIMARY KEY (post_id, tag_id),\n			FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,\n			FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE )','\n',char(10)));
--- INSERT INTO "table" VALUES(replace('CREATE TABLE sessions ( user_id INTEGER NOT NULL,\n			token TEXT NOT NULL UNIQUE,\n			expires_at DATETIME NOT NULL,\n			PRIMARY KEY (user_id),\n			FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE )','\n',char(10)));
 PRAGMA foreign_keys = OFF;
 
 BEGIN TRANSACTION;
@@ -166,7 +159,9 @@ INSERT INTO tags VALUES (3, 'business');
 
 INSERT INTO tags VALUES (4, 'books');
 
-INSERT INTO tags VALUES (6, 'technology');
+INSERT INTO tags VALUES (5, 'technology');
+
+INSERT INTO tags VALUES (6, 'science');
 
 CREATE TABLE post_tags (
     post_id INTEGER NOT NULL,

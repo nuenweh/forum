@@ -23,6 +23,7 @@ WORKDIR /app
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/html ./html
 COPY --from=builder /app/static ./static
+COPY --from=builder /app/seed.sql .
 
 EXPOSE 8080
 
