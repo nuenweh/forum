@@ -49,22 +49,23 @@ async function renderTags() {
 
     const form = document.createElement("form");
     form.id = "tag-form";
-    form.className = "tag-form";
+    form.className = "flex flex-wrap gap-2";
     tagContainer.appendChild(form);
 
     const makeOption = (value, labelText, checked = false) => {
         const label = document.createElement("label");
-        label.className = "tag-option";
+        label.className =
+            "inline-flex items-center space-x-1 bg-gray-200 rounded px-2 py-1 cursor-pointer hover:bg-gray-300";
         const input = document.createElement("input");
         input.type = "radio";
         input.name = "tag";
         input.value = value;
-        input.className = "tag-input";
+        input.className = "form-radio text-blue-600";
         if (checked) input.checked = true;
         label.appendChild(input);
 
         const textSpan = document.createElement("span");
-        textSpan.className = "tag-label-text";
+        textSpan.className = "text-sm font-medium";
         textSpan.textContent = labelText;
         label.appendChild(textSpan);
         return label;
@@ -94,18 +95,22 @@ async function renderPosts(tag = "") {
         posts = await getPostsJson(tag);
     } catch (err) {
         console.error("Failed to fetch posts:", err);
+        if (err.status != 404) {
+            showWarning(`Failed to load posts: ${err.message || err}`, "post");
+        }
         const emptyContainer = document.createElement("div");
-        emptyContainer.className = "empty-posts-container";
+        emptyContainer.className =
+            "flex flex-col items-center justify-center py-8 text-center";
 
         const message = document.createElement("p");
-        message.className = "empty-posts-message";
+        message.className = "text-lg text-gray-600 mb-4 break-words";
         message.textContent =
             "There are no posts in this category yet. Be the first to create one!";
 
         const catImage = document.createElement("img");
         catImage.src = "https://http.cat/404.jpg";
         catImage.alt = "404 Cat";
-        catImage.className = "empty-posts-image";
+        catImage.className = "w-64 max-w-full rounded shadow";
 
         emptyContainer.appendChild(message);
         emptyContainer.appendChild(catImage);
@@ -116,17 +121,18 @@ async function renderPosts(tag = "") {
     if (!posts || posts.length === 0) {
         console.log("No posts to display.");
         const emptyContainer = document.createElement("div");
-        emptyContainer.className = "empty-posts-container";
+        emptyContainer.className =
+            "flex flex-col items-center justify-center py-8 text-center";
 
         const message = document.createElement("p");
-        message.className = "empty-posts-message";
+        message.className = "text-lg text-gray-600 mb-4 break-words";
         message.textContent =
             "There are no posts in this category yet. Be the first to create one!";
 
         const catImage = document.createElement("img");
         catImage.src = "https://http.cat/404.jpg";
         catImage.alt = "404 Cat";
-        catImage.className = "empty-posts-image";
+        catImage.className = "w-64 max-w-full rounded shadow";
 
         emptyContainer.appendChild(message);
         emptyContainer.appendChild(catImage);
@@ -136,20 +142,20 @@ async function renderPosts(tag = "") {
 
     posts.forEach((post) => {
         const postDiv = document.createElement("div");
-        postDiv.className = "post-card";
+        postDiv.className = "bg-white shadow rounded-lg p-4 space-y-2";
 
         const title = document.createElement("h2");
-        title.className = "post-title";
+        title.className = "text-xl font-semibold text-gray-800 break-words";
         title.textContent = post.title;
 
         const authorDiv = document.createElement("div");
-        authorDiv.className = "post-author";
+        authorDiv.className = "text-sm text-gray-500 break-words";
         authorDiv.textContent = `Posted by ${
             post.posted_by || "Anonymous"
         } at ${new Date(post.posted_at).toLocaleString()}`;
 
         const body = document.createElement("p");
-        body.className = "post-body";
+        body.className = "text-gray-700 break-words";
         body.textContent = post.body;
 
         postDiv.append(title, authorDiv, body);
@@ -164,23 +170,25 @@ async function renderPosts(tag = "") {
         postDiv.appendChild(tagsElement);
 
         const actionsDiv = document.createElement("div");
-        actionsDiv.className = "post-actions";
+        actionsDiv.className = "flex space-x-2 mt-4";
         postDiv.appendChild(actionsDiv);
 
         const showComments = document.createElement("button");
         showComments.type = "button";
-        showComments.className = "btn btn-comments";
+        showComments.className =
+            "bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600";
         showComments.textContent = `Show Comments (${
             (post.comments || []).length
         })`;
         if (post.comments.length === 0) {
             showComments.textContent = "No comments yet";
             showComments.disabled = true;
+            showComments.className += " opacity-50 cursor-not-allowed";
         }
         showComments.setAttribute("aria-expanded", "false");
         let commentsVisible = false;
         const commentsContainer = document.createElement("div");
-        commentsContainer.className = "comments-container hidden";
+        commentsContainer.className = "mt-4 space-y-2 hidden";
 
         const leaveComment = leaveCommentBtn(
             post.id,
@@ -233,32 +241,31 @@ function setupCreatePostUI() {
 
     const form = document.getElementById("create-post-form");
     const cancel = document.getElementById("create-post-cancel");
-    const quickInput = document.getElementById("quick-title-input");
+    const titleInput = document.getElementById("quick-title-input");
     const expandedSection = document.querySelector(".create-expanded");
 
     const loggedIn = localStorage.getItem("username") != null;
-    if (quickInput) {
-        quickInput.disabled = !loggedIn;
-        quickInput.title = loggedIn ? "" : "Log in to create post";
-        quickInput.placeholder = loggedIn
+    if (titleInput) {
+        titleInput.disabled = !loggedIn;
+        titleInput.title = loggedIn ? "" : "Log in to create post";
+        titleInput.placeholder = loggedIn
             ? "Create new post"
             : "Log in to create post";
     }
 
-    if (quickInput && expandedSection) {
-        quickInput.addEventListener("focus", () => {
+    if (titleInput && expandedSection) {
+        titleInput.addEventListener("focus", () => {
             expandedSection.classList.remove("hidden");
-            quickInput.placeholder = "Post title";
+            titleInput.placeholder = "Post title";
         });
 
-        expandedSection.addEventListener("focusout", (e) => {
-            if (expandedSection.contains(e.relatedTarget)) return;
+        form.addEventListener("focusout", (e) => {
             const body = form.querySelector('textarea[name="body"]');
-            const titleVal = quickInput.value.trim();
+            const titleVal = titleInput.value.trim();
             const bodyVal = body ? body.value.trim() : "";
             if (!titleVal && !bodyVal) {
                 expandedSection.classList.add("hidden");
-                quickInput.placeholder = "Create new post";
+                titleInput.placeholder = "Create new post";
             }
         });
     }
@@ -268,16 +275,16 @@ function setupCreatePostUI() {
             e.preventDefault();
             if (expandedSection) expandedSection.classList.add("hidden");
             if (form) form.reset();
-            if (quickInput) {
-                quickInput.placeholder = "Create new post";
-                quickInput.value = "";
+            if (titleInput) {
+                titleInput.placeholder = "Create new post";
+                titleInput.value = "";
             }
         };
     }
 
     // Add tag selector section
     const tagSelector = document.createElement("div");
-    tagSelector.className = "tag-selector-container";
+    tagSelector.className = "space-y-2";
     if (expandedSection) {
         expandedSection.insertBefore(
             tagSelector,
@@ -293,19 +300,20 @@ function setupCreatePostUI() {
                 name: capitalizeFirstLetter(tag.name),
             }));
             tagSelector.innerHTML =
-                '<label class="tag-selector-label">Select categories:</label><div class="tag-selector"></div>';
-            const container = tagSelector.querySelector(".tag-selector");
+                '<label class="block text-sm font-medium text-gray-700">Select categories:</label><div class="flex flex-wrap gap-2"></div>';
+            const container = tagSelector.querySelector(".flex");
 
             tags.forEach((tag) => {
                 const tagBtn = document.createElement("label");
-                tagBtn.className = "tag-option";
+                tagBtn.className =
+                    "inline-flex items-center space-x-1 bg-blue-100 rounded px-2 py-1 cursor-pointer hover:bg-blue-200";
                 const input = document.createElement("input");
                 input.type = "checkbox";
                 input.name = "post-tags";
                 input.value = tag.name;
-                input.className = "tag-input";
+                input.className = "form-checkbox text-blue-600";
                 const textSpan = document.createElement("span");
-                textSpan.className = "tag-label-text";
+                textSpan.className = "text-sm font-medium";
                 textSpan.textContent = tag.name;
                 tagBtn.append(input, textSpan);
                 container.appendChild(tagBtn);
@@ -319,7 +327,8 @@ function setupCreatePostUI() {
     if (form) {
         // Add warning div to form
         const warningDiv = document.createElement("div");
-        warningDiv.className = "create-post-warning hidden";
+        warningDiv.className =
+            "bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded hidden";
         form.insertBefore(warningDiv, form.firstChild);
 
         form.onsubmit = async (e) => {
@@ -369,9 +378,9 @@ function setupCreatePostUI() {
                 console.log("Post created successfully");
                 form.reset();
                 if (expandedSection) expandedSection.classList.add("hidden");
-                if (quickInput) {
-                    quickInput.placeholder = "Create new post";
-                    quickInput.value = "";
+                if (titleInput) {
+                    titleInput.placeholder = "Create new post";
+                    titleInput.value = "";
                 }
 
                 const tag = getSelectedTag();
@@ -390,23 +399,25 @@ function setupCreatePostUI() {
 function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "leave-comment-btn btn btn-action";
+    button.className =
+        "bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600";
     button.textContent = "Leave a Comment";
 
     const loggedIn = isLoggedIn();
     if (!loggedIn) {
         button.disabled = true;
         button.title = "Log in to comment";
+        button.className += " opacity-50 cursor-not-allowed";
         return button;
     }
 
     const commentForm = document.createElement("form");
-    commentForm.className = "comment-form";
+    commentForm.className = "space-y-2";
     commentForm.name = "leave-comment-form";
     commentForm.innerHTML = `
-        <textarea placeholder="Your comment" required class="form-textarea"></textarea>
-        <button type="submit" class="btn btn-success">Submit</button>
-        <button type="button" class="btn btn-cancel cancel-comment-btn">Cancel</button>
+        <textarea placeholder="Your comment" required class="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">Submit</button>
+        <button type="button" class="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 cancel-comment-btn">Cancel</button>
     `;
     const commentInput = commentForm.querySelector("textarea");
     const submitButton = commentForm.querySelector("button[type='submit']");
@@ -415,7 +426,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
     cancelButton.onclick = (e) => {
         e.preventDefault();
         commentForm.remove();
-        button.style.display = "inline";
+        button.style.display = "inline-block";
     };
 
     commentForm.onsubmit = async (e) => {
@@ -437,7 +448,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
             submitButton.disabled = false;
             commentInput.value = "";
 
-            button.style.display = "inline";
+            button.style.display = "inline-block";
             commentsContainer.appendChild(
                 commentDiv(
                     localStorage.getItem("username"),
@@ -477,26 +488,43 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
 
 function reactionDiv(reactions, postID) {
     const result = document.createElement("div");
-    result.className = "reaction-controls";
+    result.className = "flex space-x-4 mt-2";
     const loggedInUser = isLoggedIn();
 
-    const like = document.createElement(loggedInUser ? "button" : "div");
-    if (like.tagName === "BUTTON") like.type = "button";
-    like.textContent = "👍 ";
-    like.className = loggedInUser ? "reaction-btn" : "reaction-inactive";
-    const likeSpan = document.createElement("span");
-    likeSpan.className = "reaction-count";
-    likeSpan.textContent = String(reactions.likes || 0);
-    like.appendChild(likeSpan);
+    const likeActive =
+        "font-bold bg-blue-100 ring-2 ring-blue-500 rounded-full p-1 -m-1";
+    const dislikeActive =
+        "font-bold bg-red-100 ring-2 ring-red-500 rounded-full p-1 -m-1";
 
-    const dislike = document.createElement(loggedInUser ? "button" : "div");
-    if (dislike.tagName === "BUTTON") dislike.type = "button";
-    dislike.textContent = "👎 ";
-    dislike.className = loggedInUser ? "reaction-btn" : "reaction-inactive";
-    const dislikeSpan = document.createElement("span");
-    dislikeSpan.className = "reaction-count";
-    dislikeSpan.textContent = String(reactions.dislikes || 0);
-    dislike.appendChild(dislikeSpan);
+    const likeDefault =
+        "text-blue-500 hover:text-blue-700 hover:bg-gray-100 rounded-full p-1 -m-1";
+    const dislikeDefault =
+        "text-red-500 hover:text-red-700 hover:bg-gray-100 rounded-full p-1 -m-1";
+
+    const createReactionButton = (isLike) => {
+        const button = document.createElement(loggedInUser ? "button" : "div");
+        if (button.tagName === "BUTTON") button.type = "button";
+
+        const count = isLike ? reactions.likes || 0 : reactions.dislikes || 0;
+
+        button.textContent = isLike ? "👍 " : "👎 ";
+        button.className = loggedInUser
+            ? `flex items-center transition duration-150 ease-in-out ${
+                  isLike ? likeDefault : dislikeDefault
+              }`
+            : "flex items-center text-gray-400";
+
+        const countSpan = document.createElement("span");
+        countSpan.className = "ml-1 font-medium";
+        countSpan.textContent = String(count);
+        button.appendChild(countSpan);
+
+        return { button, countSpan };
+    };
+
+    const { button: like, countSpan: likeSpan } = createReactionButton(true);
+    const { button: dislike, countSpan: dislikeSpan } =
+        createReactionButton(false);
 
     if (!loggedInUser) {
         like.title = "Log in to react";
@@ -510,16 +538,28 @@ function reactionDiv(reactions, postID) {
         reactionState = reactions.user_disliked ? "dislike" : "like";
     }
 
-    if (reactionState === "like") {
-        like.classList.add("active-reaction");
-        dislike.classList.remove("active-reaction");
-    } else if (reactionState === "dislike") {
-        dislike.classList.add("active-reaction");
-        like.classList.remove("active-reaction");
-    } else {
-        like.classList.remove("active-reaction");
-        dislike.classList.remove("active-reaction");
-    }
+    /**
+     * Updates the visual style of the reaction buttons based on the current state.
+     */
+    const updateButtonStyles = () => {
+        // Reset both buttons to their default state first
+        like.classList.remove(...likeActive.split(" "));
+        dislike.classList.remove(...dislikeActive.split(" "));
+        like.classList.add(...likeDefault.split(" "));
+        dislike.classList.add(...dislikeDefault.split(" "));
+
+        if (reactionState === "like") {
+            // Apply active styles to like button
+            like.classList.add(...likeActive.split(" "));
+            like.classList.remove(...likeDefault.split(" "));
+        } else if (reactionState === "dislike") {
+            // Apply active styles to dislike button
+            dislike.classList.add(...dislikeActive.split(" "));
+            dislike.classList.remove(...dislikeDefault.split(" "));
+        }
+    };
+
+    updateButtonStyles();
 
     like.onclick = async () => {
         try {
@@ -529,9 +569,7 @@ function reactionDiv(reactions, postID) {
             if (reactionState === "like") {
                 await unreact(postID);
                 reactions.likes = Math.max(0, (reactions.likes || 0) - 1);
-                likeSpan.textContent = String(reactions.likes);
                 reactionState = null;
-                like.classList.remove("active-reaction");
             } else {
                 await likePost(postID);
                 if (reactionState === "dislike") {
@@ -539,14 +577,15 @@ function reactionDiv(reactions, postID) {
                         0,
                         (reactions.dislikes || 0) - 1
                     );
-                    dislikeSpan.textContent = String(reactions.dislikes);
-                    dislike.classList.remove("active-reaction");
                 }
                 reactions.likes = (reactions.likes || 0) + 1;
-                likeSpan.textContent = String(reactions.likes);
                 reactionState = "like";
-                like.classList.add("active-reaction");
             }
+
+            updateButtonStyles();
+            likeSpan.textContent = String(reactions.likes);
+            dislikeSpan.textContent = String(reactions.dislikes);
+
             console.log("Updated reactions:", reactions);
         } catch (err) {
             showWarning("Failed to update reaction: " + (err.message || err));
@@ -556,29 +595,32 @@ function reactionDiv(reactions, postID) {
         }
     };
 
+    // --- Dislike Button Logic ---
     dislike.onclick = async () => {
         try {
             like.disabled = true;
             dislike.disabled = true;
 
             if (reactionState === "dislike") {
+                // UNREACT (Dislike -> Neutral)
                 await unreact(postID);
                 reactions.dislikes = Math.max(0, (reactions.dislikes || 0) - 1);
-                dislikeSpan.textContent = String(reactions.dislikes);
                 reactionState = null;
-                dislike.classList.remove("active-reaction");
             } else {
+                // DISLIKE (Neutral/Like -> Dislike)
                 await dislikePost(postID);
                 if (reactionState === "like") {
+                    // Previous state was like, decrement like count
                     reactions.likes = Math.max(0, (reactions.likes || 0) - 1);
-                    likeSpan.textContent = String(reactions.likes);
-                    like.classList.remove("active-reaction");
                 }
                 reactions.dislikes = (reactions.dislikes || 0) + 1;
-                dislikeSpan.textContent = String(reactions.dislikes);
                 reactionState = "dislike";
-                dislike.classList.add("active-reaction");
             }
+
+            // Update all UI elements once
+            updateButtonStyles();
+            likeSpan.textContent = String(reactions.likes);
+            dislikeSpan.textContent = String(reactions.dislikes);
         } catch (err) {
             showWarning("Failed to update reaction: " + (err.message || err));
         } finally {
@@ -604,10 +646,11 @@ function updateAuthUI() {
     document.querySelectorAll(".leave-comment-btn").forEach((btn) => {
         btn.disabled = !loggedIn;
         btn.title = loggedIn ? "" : "Log in to comment";
-    });
-
-    document.querySelectorAll(".reaction-inactive").forEach((el) => {
-        el.title = loggedIn ? "" : "Log in to react";
+        if (!loggedIn) {
+            btn.classList.add("opacity-50", "cursor-not-allowed");
+        } else {
+            btn.classList.remove("opacity-50", "cursor-not-allowed");
+        }
     });
 }
 
@@ -644,20 +687,22 @@ function setupAuthButton() {
         const loginLink = document.createElement("a");
         loginLink.href = "/login";
         loginLink.textContent = "Login";
-        loginLink.className = "auth-link auth-login";
+        loginLink.className = "text-blue-500 hover:underline";
         const signupLink = document.createElement("a");
         signupLink.href = "/register";
         signupLink.textContent = "Sign Up";
-        signupLink.className = "auth-link auth-signup btn btn-primary";
+        signupLink.className =
+            "bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600";
         container.append(loginLink, document.createTextNode(" "), signupLink);
     } else {
         const usernameSpan = document.createElement("span");
         usernameSpan.textContent = `Hello, ${username}`;
-        usernameSpan.className = "auth-username";
+        usernameSpan.className = "text-gray-700 font-medium";
         const logoutButton = document.createElement("button");
         logoutButton.type = "button";
         logoutButton.textContent = "Logout";
-        logoutButton.className = "btn btn-secondary auth-logout";
+        logoutButton.className =
+            "bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600";
         logoutButton.onclick = () => {
             localStorage.removeItem("username");
             logout().then(() => {
@@ -677,7 +722,7 @@ async function renderAndHandle(renderer, eltID) {
         await renderer();
     } catch (error) {
         const container = document.getElementById(eltID);
-        container.innerHTML = `<div class="error-message">Error: ${error.message}</div>`;
+        container.innerHTML = `<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">Error: ${error.message}</div>`;
     }
 }
 
@@ -687,7 +732,7 @@ function isLoggedIn() {
 
 function showWarning(msg, type = "general") {
     if (type === "post") {
-        const warningDiv = document.querySelector(".create-post-warning");
+        const warningDiv = document.querySelector(".bg-red-100");
         if (warningDiv) {
             warningDiv.textContent = msg;
             warningDiv.classList.remove("hidden");
@@ -697,14 +742,15 @@ function showWarning(msg, type = "general") {
     }
     if (type === "comment") {
         const activeCommentForm = document.querySelector(
-            ".comment-form.showing-warning"
+            ".space-y-2.showing-warning"
         );
         if (activeCommentForm) {
             let warningDiv =
                 activeCommentForm.querySelector(".comment-warning");
             if (!warningDiv) {
                 warningDiv = document.createElement("div");
-                warningDiv.className = "comment-warning";
+                warningDiv.className =
+                    "bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded comment-warning";
                 activeCommentForm.appendChild(warningDiv);
             }
             warningDiv.textContent = msg;
@@ -775,11 +821,11 @@ function showWarning(msg, type = "general") {
 
 function tagsDiv(tags) {
     const container = document.createElement("div");
-    container.className = "post-tags";
+    container.className = "flex flex-wrap gap-2 mt-2";
     (tags || []).forEach((tag) => {
         const tagName = typeof tag === "string" ? tag : tag?.name || "";
         const tagEl = document.createElement("span");
-        tagEl.className = "tag-label";
+        tagEl.className = "bg-gray-200 text-gray-700 text-sm px-2 py-1 rounded";
         tagEl.textContent = tagName;
         container.appendChild(tagEl);
     });
@@ -794,9 +840,9 @@ function commentDiv(user, body, id, reactions) {
         reactions || { likes: 0, dislikes: 0, user_disliked: null },
         id
     );
-    result.className = "comment-item";
-    nameContainer.className = "comment-user";
-    bodyContainer.className = "comment-body";
+    result.className = "bg-gray-100 p-3 rounded space-y-1";
+    nameContainer.className = "text-sm font-medium text-gray-800 break-words";
+    bodyContainer.className = "text-gray-700 break-words";
     nameContainer.textContent = user || "Anonymous";
     bodyContainer.textContent = body || "";
     result.appendChild(nameContainer);

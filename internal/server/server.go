@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"flag"
+	"fmt"
 	"forum/internal/db"
+	"forum/internal/models"
 	"forum/internal/server/forum"
 	"io/fs"
 	"log"
@@ -32,28 +34,31 @@ func Start(address, dbPath string) error {
 	*seed = *seed || !exists
 
 	if *seed {
-		database, err = db.Create(dbPath, *seed)
-	} else {
-		database, err = sql.Open("sqlite3", dbPath)
+		err = os.Remove(dbPath)
+		if err != nil {
+			return fmt.Errorf("couldn't drop database: %w", err)
+		}
 	}
+
+	database, err = sql.Open("sqlite3", dbPath)
 
 	if err != nil {
 		return err
 	}
 	defer database.Close()
 
+	if *seed {
+		log.Println("Seeding the database...")
+		err = db.Seed(&models.DB{DB: database})
+		if err != nil {
+			return err
+		}
+	}
+
 	mux := forum.New(database)
 	srv := http.Server{
 		Addr:    address,
 		Handler: mux,
-	}
-
-	if *seed {
-		log.Println("Seeding the database...")
-		err = db.Seed(mux.DB)
-		if err != nil {
-			return err
-		}
 	}
 
 	// shutdown signal

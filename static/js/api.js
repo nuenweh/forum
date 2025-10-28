@@ -14,12 +14,15 @@ async function apiRest(link, obj = null, method = "POST") {
     if (obj !== null) options.body = JSON.stringify(obj);
 
     const response = await fetch(`${apiLink}/${link}`, options);
-    if (!response.ok)
-        throw new Error(
+    if (!response.ok) {
+        let error = new Error(
             `${method} ${link} failed with status code ${response.status}: ${
                 httpStatusMessages[response.status]
             }`
         );
+        error.status = response.status;
+        throw error;
+    }
     return response.text();
 }
 
