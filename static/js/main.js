@@ -263,16 +263,6 @@ function setupCreatePostUI() {
             expandedSection.classList.remove("hidden");
             titleInput.placeholder = "Post title";
         });
-
-        form.addEventListener("focusout", (e) => {
-            const body = form.querySelector('textarea[name="body"]');
-            const titleVal = titleInput.value.trim();
-            const bodyVal = body ? body.value.trim() : "";
-            if (!titleVal && !bodyVal) {
-                expandedSection.classList.add("hidden");
-                titleInput.placeholder = "Create new post";
-            }
-        });
     }
 
     if (cancel) {
@@ -449,7 +439,6 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
         try {
             submitButton.disabled = true;
             const commentObj = await createComment(postID, comment, postID);
-            console.log("Created comment:", commentObj);
             submitButton.disabled = false;
             commentInput.value = "";
 
@@ -458,7 +447,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
                 commentDiv(
                     localStorage.getItem("username"),
                     comment,
-                    null,
+                    parseInt(commentObj),
                     commentObj.id
                 )
             );
@@ -474,6 +463,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
             showCommentsBtn.disabled = false;
             if (!isVisible) {
                 showCommentsBtn.click();
+                showCommentsBtn.classList.remove("opacity-50");
             }
         } catch (err) {
             submitButton.disabled = false;

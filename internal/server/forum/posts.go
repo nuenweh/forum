@@ -237,7 +237,7 @@ func (m *Forum) PostStore(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		_, err = tx.Exec("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)", &post.ID, &tag.ID)
+		_, err = tx.Exec("INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE post_id = ?, tag_id = ?", &post.ID, &tag.ID, &post.ID, &tag.ID)
 		if err != nil {
 			ErrorHandler(w, r, "Internal server error: failed to insert post tag mapping", http.StatusInternalServerError, err)
 			return
