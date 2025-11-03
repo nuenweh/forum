@@ -181,10 +181,8 @@ async function renderPosts(tag = "") {
         const showComments = document.createElement("button");
         showComments.type = "button";
         showComments.className =
-            "bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600";
-        showComments.textContent = `Show Comments (${
-            (post.comments || []).length
-        })`;
+            "flex items-center transition duration-150 ease-in-out text-blue-500 hover:text-blue-700 hover:bg-gray-100 rounded-full p-1 -m-1";
+        showComments.textContent = `💬 ${(post.comments || []).length}`;
         if (post.comments.length === 0) {
             showComments.textContent = "No comments yet";
             showComments.disabled = true;
@@ -198,10 +196,11 @@ async function renderPosts(tag = "") {
         const leaveComment = leaveCommentBtn(
             post.id,
             commentsContainer,
-            showComments
+            showComments,
+            actionsDiv
         );
-        actionsDiv.appendChild(leaveComment);
-        actionsDiv.appendChild(showComments);
+        reactionsDiv.appendChild(leaveComment);
+        reactionsDiv.appendChild(showComments);
 
         showComments.onclick = () => {
             commentsVisible = !commentsVisible;
@@ -212,9 +211,7 @@ async function renderPosts(tag = "") {
             }
 
             const count = commentsContainer.children.length;
-            showComments.textContent = `${
-                commentsVisible ? "Hide" : "Show"
-            } Comments (${count})`;
+            showComments.textContent = `💬 ${count}`;
             showComments.setAttribute("aria-expanded", String(commentsVisible));
         };
 
@@ -391,12 +388,17 @@ function setupCreatePostUI() {
     }
 }
 
-function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
+function leaveCommentBtn(
+    postID,
+    commentsContainer,
+    showCommentsBtn,
+    actionsDiv
+) {
     const button = document.createElement("button");
     button.type = "button";
     button.className =
-        "bg-green-500 text-white px-3 py-1 rounded hover:bg-green-600";
-    button.textContent = "Leave a Comment";
+        "flex items-center transition duration-150 ease-in-out text-blue-500 hover:text-blue-700 hover:bg-gray-100 rounded-full p-1 -m-1";
+    button.textContent = "✍️";
 
     const loggedIn = isLoggedIn();
     if (!loggedIn) {
@@ -455,9 +457,7 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
 
             const count = commentsContainer.children.length;
             const isVisible = !commentsContainer.classList.contains("hidden");
-            showCommentsBtn.textContent = `${
-                isVisible ? "Hide" : "Show"
-            } Comments (${count})`;
+            showCommentsBtn.textContent = `💬 ${count}`;
             showCommentsBtn.setAttribute("aria-expanded", String(isVisible));
 
             showCommentsBtn.disabled = false;
@@ -474,10 +474,17 @@ function leaveCommentBtn(postID, commentsContainer, showCommentsBtn) {
         }
         commentForm.classList.remove("showing-warning");
     };
+
+    commentForm.classList.add("hidden");
     button.onclick = () => {
-        button.style.display = "none";
-        button.parentNode.insertBefore(commentForm, button.nextSibling);
+        if (commentForm.classList.contains("hidden")) {
+            commentForm.classList.remove("hidden");
+            button.classList.add("");
+        } else {
+            commentForm.classList.add("hidden");
+        }
     };
+    actionsDiv.appendChild(commentForm);
     return button;
 }
 
