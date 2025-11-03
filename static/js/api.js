@@ -2,7 +2,15 @@ const apiLink = "/api";
 
 async function apiGet(link) {
     const response = await fetch(`${apiLink}/${link}`);
-    if (!response.ok) throw new Error(`GET ${link} failed: ${response.status}`);
+    if (!response.ok) {
+        const err = new Error(
+            `GET request failed: ${response.status}: ${
+                httpStatusMessages[response.status]
+            }`
+        );
+        err.status = response.status;
+        throw err;
+    }
     return response.json();
 }
 
@@ -16,7 +24,7 @@ async function apiRest(link, obj = null, method = "POST") {
     const response = await fetch(`${apiLink}/${link}`, options);
     if (!response.ok) {
         let error = new Error(
-            `${method} ${link} failed with status code ${response.status}: ${
+            `${method} request failed with status code ${response.status}: ${
                 httpStatusMessages[response.status]
             }`
         );
@@ -88,7 +96,7 @@ async function getSession() {
     return apiGet(`session`);
 }
 
-var httpStatusMessages = {
+const httpStatusMessages = {
     200: "OK",
     201: "Created",
     202: "Accepted",

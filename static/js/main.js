@@ -115,7 +115,7 @@ async function renderPosts(tag = "") {
         const catImage = document.createElement("img");
         catImage.src = "https://http.cat/404.jpg";
         catImage.alt = "404 Cat";
-        catImage.className = "w-64 max-w-full rounded shadow";
+        catImage.className = "w-96 md:w-full max-w-2xl rounded shadow";
 
         emptyContainer.appendChild(message);
         emptyContainer.appendChild(catImage);
@@ -124,10 +124,9 @@ async function renderPosts(tag = "") {
     }
 
     if (!posts || posts.length === 0) {
-        console.log("No posts to display.");
         const emptyContainer = document.createElement("div");
         emptyContainer.className =
-            "flex flex-col items-center justify-center py-8 text-center";
+            "flex flex-col items-center justify-center py-8 min-h-32 text-center";
 
         const message = document.createElement("p");
         message.className = "text-lg text-gray-600 mb-4 break-words";
@@ -137,7 +136,7 @@ async function renderPosts(tag = "") {
         const catImage = document.createElement("img");
         catImage.src = "https://http.cat/404.jpg";
         catImage.alt = "404 Cat";
-        catImage.className = "w-64 max-w-full rounded shadow";
+        catImage.className = "w-96 md:w-full max-w-2xl rounded shadow";
 
         emptyContainer.appendChild(message);
         emptyContainer.appendChild(catImage);
@@ -184,7 +183,6 @@ async function renderPosts(tag = "") {
             "flex items-center transition duration-150 ease-in-out text-blue-500 hover:text-blue-700 hover:bg-gray-100 rounded-full p-1 -m-1";
         showComments.textContent = `💬 ${(post.comments || []).length}`;
         if (post.comments.length === 0) {
-            showComments.textContent = "No comments yet";
             showComments.disabled = true;
             showComments.className += " opacity-50 cursor-not-allowed";
         }
@@ -199,8 +197,8 @@ async function renderPosts(tag = "") {
             showComments,
             actionsDiv
         );
-        reactionsDiv.appendChild(leaveComment);
         reactionsDiv.appendChild(showComments);
+        reactionsDiv.appendChild(leaveComment);
 
         showComments.onclick = () => {
             commentsVisible = !commentsVisible;
@@ -738,7 +736,7 @@ function showWarning(msg, type = "general") {
         if (warningDiv) {
             warningDiv.textContent = msg;
             warningDiv.classList.remove("hidden");
-            setTimeout(() => warningDiv.classList.add("hidden"), 5000);
+            setTimeout(() => warningDiv.classList.add("hidden"), 15000);
             return;
         }
     }
@@ -757,7 +755,7 @@ function showWarning(msg, type = "general") {
             }
             warningDiv.textContent = msg;
             warningDiv.classList.remove("hidden");
-            setTimeout(() => warningDiv.classList.add("hidden"), 5000);
+            setTimeout(() => warningDiv.classList.add("hidden"), 15000);
             return;
         }
     }
